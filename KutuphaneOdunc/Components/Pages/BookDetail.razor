@@ -40,9 +40,9 @@ else
                 <p class="result-title">Kitap ödünç alındı.</p>
                 <dl class="result-facts">
                     <dt>Ödünç kodu</dt>
-                    <dd class="code">@result.Loan.Id</dd>
+                    <dd class="code">@result.Loan.Code</dd>
                     <dt>Son teslim tarihi</dt>
-                    <dd>@result.Loan.DueDate.ToString("dd.MM.yyyy")</dd>
+                    <dd>@result.Loan.DueAt.ToString("dd.MM.yyyy")</dd>
                 </dl>
                 <a href="my-loans">Ödünç kayıtlarıma git</a>
             }

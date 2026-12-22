@@ -26,6 +26,7 @@ public class FakeBookService : IBookService
             Id = b.Id,
             Title = b.Title,
             Author = b.Author,
+            CategoryId = b.CategoryId,
             Category = b.Category,
             Publisher = b.Publisher,
             PublicationYear = b.PublicationYear,

@@ -4,6 +4,7 @@ using KutuphaneOdunc.Components.Pages;
 using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Pages;
 
@@ -11,8 +12,8 @@ public class BookDetailPageTests : BunitContext
 {
     private static List<Book> OrnekKitaplar() => new()
     {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", Category = "Bilgisayar Bilimleri", TotalCopies = 5, AvailableCopies = 3 },
-        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", Category = "Bilim", TotalCopies = 2, AvailableCopies = 0 }
+        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 5, AvailableCopies = 3 },
+        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", CategoryId = Kategori("Bilim").Id, Category = Kategori("Bilim"), TotalCopies = 2, AvailableCopies = 0 }
     };
 
     private readonly FakeLocalStorage _storage = new();
@@ -236,8 +237,8 @@ public class BookDetailPageTests : BunitContext
 
         var library = Services.GetRequiredService<LibraryState>();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".alert-success")));
-        Assert.Equal("Ayşe Yılmaz", library.Loans.Single().BorrowerName);
-        Assert.Equal("ayse@ornek.com", library.Loans.Single().Email);
+        Assert.Equal("Ayşe Yılmaz", library.Loans.Single().Member.FullName);
+        Assert.Equal("ayse@ornek.com", library.Loans.Single().Member.Email);
     }
 
     [Fact]
@@ -261,9 +262,9 @@ public class BookDetailPageTests : BunitContext
 
     private static FakeBookService AyniKategoridenKitaplar() => new(new List<Book>
     {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Category = "Bilgisayar Bilimleri", TotalCopies = 5, AvailableCopies = 3 },
-        new() { Id = "B003", Title = "Veri Yapıları ve Algoritmalar", Category = "Bilgisayar Bilimleri", TotalCopies = 4, AvailableCopies = 4 },
-        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Category = "Bilim", TotalCopies = 2, AvailableCopies = 0 }
+        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 5, AvailableCopies = 3 },
+        new() { Id = "B003", Title = "Veri Yapıları ve Algoritmalar", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 4, AvailableCopies = 4 },
+        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", CategoryId = Kategori("Bilim").Id, Category = Kategori("Bilim"), TotalCopies = 2, AvailableCopies = 0 }
     });
 
     [Fact]

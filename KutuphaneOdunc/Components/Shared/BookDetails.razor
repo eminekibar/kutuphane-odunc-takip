@@ -5,7 +5,7 @@
         @* tabindex="-1": başlık Tab sırasına girmez ama koddan odaklanabilir (bkz. FocusTitleAsync). *@
         <h1 @ref="titleElement" id="book-title" class="title" tabindex="-1">@Book.Title</h1>
         <p class="author">@Book.Author</p>
-        <span class="category">@Book.Category</span>
+        <span class="category">@Book.Category.Name</span>
 
         <dl class="facts">
             <dt>Yayınevi</dt>

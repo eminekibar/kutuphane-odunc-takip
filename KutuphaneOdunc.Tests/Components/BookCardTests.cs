@@ -1,6 +1,7 @@
 using Bunit;
 using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Components;
 
@@ -11,7 +12,7 @@ public class BookCardTests : BunitContext
         Id = "B001",
         Title = "Yazılım Tasarımına Giriş",
         Author = "Ayşe Yılmaz",
-        Category = "Bilgisayar Bilimleri",
+        CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"),
         Publisher = "Örnek Yayınları",
         PublicationYear = 2022,
         CoverUrl = kapak,

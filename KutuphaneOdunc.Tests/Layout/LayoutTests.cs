@@ -7,6 +7,7 @@ using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Layout;
 
@@ -35,16 +36,15 @@ public class LayoutTests : BunitContext
 
     // Menü açılmadan önce localStorage'a kayıt yazar; LibraryState açılışta bunları yükler.
     private void KayitlariYaz(params Loan[] kayitlar) =>
-        _storage.SetAsync(LibraryState.LoansKey, kayitlar.ToList()).Wait();
+        _storage.SetAsync(LibraryState.LoansKey, Saklanan(kayitlar)).Wait();
 
     private static Loan Kayit(string kod, string kitapId, DateTime teslim, DateTime? iade = null) => new()
     {
-        Id = kod,
+        Code = kod,
         BookId = kitapId,
-        BorrowerName = "Ayşe Yılmaz",
-        Email = "ayse@ornek.com",
-        BorrowDate = teslim.AddDays(-14),
-        DueDate = teslim,
+        Member = Uye("Ayşe Yılmaz", "ayse@ornek.com"),
+        BorrowedAt = teslim.AddDays(-14),
+        DueAt = teslim,
         ReturnedAt = iade
     };
 

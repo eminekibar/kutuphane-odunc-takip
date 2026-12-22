@@ -69,6 +69,21 @@ public sealed class BookServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Ayni_kategorideki_kitaplar_ayni_kategori_kimligini_almali()
+    {
+        var service = CreateService(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "books.json")));
+
+        var books = await service.GetBooksAsync();
+
+        foreach (var group in books.GroupBy(b => b.Category.Name))
+        {
+            Assert.Single(group.Select(b => b.CategoryId).Distinct());
+            Assert.All(group, b => Assert.Equal(b.CategoryId, b.Category.Id));
+        }
+        Assert.Equal(books.Select(b => b.Category.Name).Distinct().Count(), books.Select(b => b.CategoryId).Distinct().Count());
+    }
+
+    [Fact]
     public async Task Kitabin_butun_alanlari_dolu_gelmeli()
     {
         var service = CreateService(SampleJson);
@@ -78,7 +93,7 @@ public sealed class BookServiceTests : IDisposable
         Assert.Equal("B001", book.Id);
         Assert.Equal("Yazılım Tasarımına Giriş", book.Title);
         Assert.Equal("Ayşe Yılmaz", book.Author);
-        Assert.Equal("Bilgisayar Bilimleri", book.Category);
+        Assert.Equal("Bilgisayar Bilimleri", book.Category.Name);
         Assert.Equal("Örnek Yayınları", book.Publisher);
         Assert.Equal(2022, book.PublicationYear);
         Assert.Equal("images/B001.svg", book.CoverUrl);

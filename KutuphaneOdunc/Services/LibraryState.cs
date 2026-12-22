@@ -55,7 +55,8 @@ public class LibraryState
             }
         }
 
-        _loans = await _storage.GetAsync<List<Loan>>(LoansKey) ?? new List<Loan>();
+        var stored = await _storage.GetAsync<List<StoredLoan>>(LoansKey) ?? new List<StoredLoan>();
+        _loans = stored.Select(l => l.ToLoan()).ToList();
     }
 
     public async Task<ActionResult> BorrowAsync(string bookId, BorrowFormModel form)
@@ -73,31 +74,30 @@ public class LibraryState
         var today = Today;
         var loan = new Loan
         {
-            Id = $"LIB-{today.Year}-{NextSequence()}",
+            Code = $"LIB-{today.Year}-{NextSequence()}",
             BookId = book.Id,
-            BorrowerName = form.FullName.Trim(),
-            Email = form.Email.Trim(),
-            BorrowDate = today,
-            DueDate = today.AddDays(LoanDays)
+            Member = new ApplicationUser { FullName = form.FullName.Trim(), Email = form.Email.Trim() },
+            BorrowedAt = today,
+            DueAt = today.AddDays(LoanDays)
         };
 
         _loans.Add(loan);
         book.AvailableCopies = Math.Max(0, book.AvailableCopies - 1);
 
         await SaveAsync();
-        return ActionResult.Ok($"Kitap ödünç alındı. Ödünç kodunuz: {loan.Id}", loan);
+        return ActionResult.Ok($"Kitap ödünç alındı. Ödünç kodunuz: {loan.Code}", loan);
     }
 
     public async Task<ActionResult> ExtendAsync(string loanId)
     {
-        var loan = _loans.FirstOrDefault(l => l.Id == loanId);
+        var loan = _loans.FirstOrDefault(l => l.Code == loanId);
         if (loan is null)
             return ActionResult.Fail("Ödünç kaydı bulunamadı.");
 
         var today = Today;
-        if (!LoanRules.CanExtend(loan, today))
+        if (!LoanRules.CanExtend(loan.Dates, today))
         {
-            var message = LoanRules.GetState(loan, today) switch
+            var message = LoanRules.GetState(loan.Dates, today) switch
             {
                 LoanState.Returned => "İade edilmiş bir kaydın süresi uzatılamaz.",
                 LoanState.Overdue => "Teslim tarihi geçmiş bir kaydın süresi uzatılamaz.",
@@ -106,16 +106,16 @@ public class LibraryState
             return ActionResult.Fail(message);
         }
 
-        loan.DueDate = loan.DueDate.AddDays(ExtensionDays);
+        loan.DueAt = loan.DueAt.AddDays(ExtensionDays);
         loan.IsExtended = true;
 
         await SaveAsync();
-        return ActionResult.Ok($"Süre 7 gün uzatıldı. Yeni teslim tarihi: {loan.DueDate:dd.MM.yyyy}", loan);
+        return ActionResult.Ok($"Süre 7 gün uzatıldı. Yeni teslim tarihi: {loan.DueAt:dd.MM.yyyy}", loan);
     }
 
     public async Task<ActionResult> ReturnAsync(string loanId)
     {
-        var loan = _loans.FirstOrDefault(l => l.Id == loanId);
+        var loan = _loans.FirstOrDefault(l => l.Code == loanId);
         if (loan is null)
             return ActionResult.Fail("Ödünç kaydı bulunamadı.");
 
@@ -143,7 +143,7 @@ public class LibraryState
         var max = FirstSequence - 1;
         foreach (var loan in _loans)
         {
-            var parts = loan.Id.Split('-');
+            var parts = loan.Code.Split('-');
             if (parts.Length == 3 && int.TryParse(parts[2], out var sequence) && sequence > max)
                 max = sequence;
         }
@@ -152,7 +152,7 @@ public class LibraryState
 
     private async Task SaveAsync()
     {
-        await _storage.SetAsync(LoansKey, _loans);
+        await _storage.SetAsync(LoansKey, _loans.Select(StoredLoan.From).ToList());
         await _storage.SetAsync(AvailabilityKey, _books.ToDictionary(b => b.Id, b => b.AvailableCopies));
         NotifyStateChanged();
     }

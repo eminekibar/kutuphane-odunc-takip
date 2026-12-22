@@ -5,6 +5,7 @@ using KutuphaneOdunc.Components.Pages;
 using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Pages;
 
@@ -36,7 +37,7 @@ public class MyLoansPageTests : BunitContext
 
     // Sayfa açılmadan önce localStorage'a kayıt yazar; sayfa bunları yükleyecek.
     private void KayitlariYaz(params Loan[] kayitlar) =>
-        _storage.SetAsync(LibraryState.LoansKey, kayitlar.ToList()).Wait();
+        _storage.SetAsync(LibraryState.LoansKey, Saklanan(kayitlar)).Wait();
 
     private void ProfilYaz(string adSoyad, string eposta) =>
         _storage.SetAsync(ProfileService.StorageKey, new UserProfile { FullName = adSoyad, Email = eposta }).Wait();
@@ -44,12 +45,11 @@ public class MyLoansPageTests : BunitContext
     private static Loan Kayit(string kod, string kitapId, DateTime teslim, DateTime? iade = null,
         string eposta = "ayse@ornek.com") => new()
     {
-        Id = kod,
+        Code = kod,
         BookId = kitapId,
-        BorrowerName = "Ayşe Yılmaz",
-        Email = eposta,
-        BorrowDate = teslim.AddDays(-14),
-        DueDate = teslim,
+        Member = Uye("Ayşe Yılmaz", eposta),
+        BorrowedAt = teslim.AddDays(-14),
+        DueAt = teslim,
         ReturnedAt = iade
     };
 

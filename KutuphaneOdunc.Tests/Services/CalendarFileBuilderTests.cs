@@ -10,10 +10,10 @@ public class CalendarFileBuilderTests
 
     private static Loan OrnekKayit(DateTime? teslim = null) => new()
     {
-        Id = "LIB-2026-104",
+        Code = "LIB-2026-104",
         BookId = "B001",
-        BorrowDate = new DateTime(2026, 11, 10),
-        DueDate = teslim ?? new DateTime(2026, 11, 24)
+        BorrowedAt = new DateTime(2026, 11, 10),
+        DueAt = teslim ?? new DateTime(2026, 11, 24)
     };
 
     private static string Uret(string kitapAdi = "Yazılım Tasarımına Giriş", DateTime? teslim = null) =>
