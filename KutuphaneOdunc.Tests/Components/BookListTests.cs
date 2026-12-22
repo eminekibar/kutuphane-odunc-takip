@@ -1,6 +1,7 @@
 using Bunit;
 using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Components;
 
@@ -8,10 +9,10 @@ public class BookListTests : BunitContext
 {
     private static List<Book> OrnekKitaplar() => new()
     {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", Category = "Bilgisayar Bilimleri", PublicationYear = 2022, TotalCopies = 5, AvailableCopies = 3 },
-        new() { Id = "B004", Title = "Web Uygulamalarında Bileşen Mimarisi", Author = "Ayşe Yılmaz", Category = "Bilgisayar Bilimleri", PublicationYear = 2024, TotalCopies = 3, AvailableCopies = 2 },
-        new() { Id = "B010", Title = "İstanbul'da Son Vapur", Author = "Oğuz Kayacan", Category = "Edebiyat", PublicationYear = 2021, TotalCopies = 3, AvailableCopies = 3 },
-        new() { Id = "B012", Title = "Sessiz Kasaba", Author = "Oğuz Kayacan", Category = "Edebiyat", PublicationYear = 2016, TotalCopies = 1, AvailableCopies = 0 }
+        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), PublicationYear = 2022, TotalCopies = 5, AvailableCopies = 3 },
+        new() { Id = "B004", Title = "Web Uygulamalarında Bileşen Mimarisi", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), PublicationYear = 2024, TotalCopies = 3, AvailableCopies = 2 },
+        new() { Id = "B010", Title = "İstanbul'da Son Vapur", Author = "Oğuz Kayacan", CategoryId = Kategori("Edebiyat").Id, Category = Kategori("Edebiyat"), PublicationYear = 2021, TotalCopies = 3, AvailableCopies = 3 },
+        new() { Id = "B012", Title = "Sessiz Kasaba", Author = "Oğuz Kayacan", CategoryId = Kategori("Edebiyat").Id, Category = Kategori("Edebiyat"), PublicationYear = 2016, TotalCopies = 1, AvailableCopies = 0 }
     };
 
     private IRenderedComponent<BookList> RenderList(Action<Book>? onSelected = null) =>
@@ -121,7 +122,7 @@ public class BookListTests : BunitContext
     private IRenderedComponent<BookList> RenderList(List<Book> kitaplar) =>
         Render<BookList>(p => p.Add(x => x.Books, kitaplar));
 
-    private static Book Kitap(string baslik) => new() { Id = baslik, Title = baslik, Author = "Yazar", Category = "Kategori", TotalCopies = 1, AvailableCopies = 1 };
+    private static Book Kitap(string baslik) => new() { Id = baslik, Title = baslik, Author = "Yazar", CategoryId = Kategori("Kategori").Id, Category = Kategori("Kategori"), TotalCopies = 1, AvailableCopies = 1 };
 
     [Fact]
     public void Varsayilan_siralama_ada_gore_olmali()

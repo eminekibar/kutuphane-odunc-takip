@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- ApplicationUser, Identity'nin IdentityUser sınıfından türüyor. -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Stores" Version="8.0.33" />
+  </ItemGroup>
+
 </Project>

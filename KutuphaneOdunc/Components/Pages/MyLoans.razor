@@ -72,7 +72,7 @@ else
                 <ul class="loan-list">
                     @foreach (var loan in CurrentLoans)
                     {
-                        <li @key="loan.Id">
+                        <li @key="loan.Code">
                             <LoanStatus Loan="loan" BookTitle="@TitleOf(loan)" Today="Today"
                                         OnExtend="ExtendAsync" OnReturn="ReturnAsync" />
                         </li>
@@ -88,7 +88,7 @@ else
                 <ul class="loan-list">
                     @foreach (var loan in PastLoans)
                     {
-                        <li @key="loan.Id">
+                        <li @key="loan.Code">
                             <LoanStatus Loan="loan" BookTitle="@TitleOf(loan)" Today="Today" />
                         </li>
                     }
@@ -111,14 +111,14 @@ else
     // E-posta büyük/küçük harf duyarsız karşılaştırılır: AYSE@ornek.com ile ayse@ornek.com aynı adres.
     private List<Loan> VisibleLoans => onlyMine && Profiles.Profile is { } profile
         ? Library.Loans
-            .Where(l => string.Equals(l.Email?.Trim(), profile.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Where(l => string.Equals(l.Member?.Email?.Trim(), profile.Email.Trim(), StringComparison.OrdinalIgnoreCase))
             .ToList()
         : Library.Loans.ToList();
 
     // Teslim tarihi en yakın olan (ve gecikmiş olan) en üstte.
     private List<Loan> CurrentLoans => VisibleLoans
         .Where(l => l.ReturnedAt is null)
-        .OrderBy(l => l.DueDate)
+        .OrderBy(l => l.DueAt)
         .ToList();
 
     // En son iade edilen en üstte.

@@ -1,6 +1,7 @@
 using Bunit;
 using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Components;
 
@@ -11,7 +12,7 @@ public class SimilarBooksTests : BunitContext
         Id = id,
         Title = $"Kitap {id}",
         Author = "Yazar",
-        Category = kategori,
+        CategoryId = Kategori(kategori).Id, Category = Kategori(kategori),
         CoverUrl = $"images/{id}.svg",
         TotalCopies = 2,
         AvailableCopies = mevcut

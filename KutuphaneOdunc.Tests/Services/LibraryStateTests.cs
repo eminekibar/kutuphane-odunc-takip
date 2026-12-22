@@ -1,6 +1,7 @@
 using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Services;
 
@@ -14,9 +15,9 @@ public class LibraryStateTests
     // B001: 2 kopya, ikisi de rafta. B002: stokta yok. B003: tek kopya.
     private static List<Book> SampleBooks() => new()
     {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", Category = "Bilgisayar Bilimleri", TotalCopies = 2, AvailableCopies = 2 },
-        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", Category = "Bilim", TotalCopies = 2, AvailableCopies = 0 },
-        new() { Id = "B003", Title = "Veri Yapıları ve Algoritmalar", Author = "Kerem Aydın", Category = "Bilgisayar Bilimleri", TotalCopies = 1, AvailableCopies = 1 }
+        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 2, AvailableCopies = 2 },
+        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", CategoryId = Kategori("Bilim").Id, Category = Kategori("Bilim"), TotalCopies = 2, AvailableCopies = 0 },
+        new() { Id = "B003", Title = "Veri Yapıları ve Algoritmalar", Author = "Kerem Aydın", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 1, AvailableCopies = 1 }
     };
 
     private static async Task<LibraryState> CreateStateAsync(FakeLocalStorage? storage = null, FixedTimeProvider? time = null)
@@ -55,7 +56,7 @@ public class LibraryStateTests
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
         Assert.True(state.HasActiveLoan("B001"));
 
-        await state.ReturnAsync(loan.Id);
+        await state.ReturnAsync(loan.Code);
         Assert.False(state.HasActiveLoan("B001"));
     }
 
@@ -69,23 +70,23 @@ public class LibraryStateTests
         var result = await state.BorrowAsync("B001", Form);
 
         Assert.True(result.Success);
-        Assert.Equal("LIB-2026-101", result.Loan!.Id);
+        Assert.Equal("LIB-2026-101", result.Loan!.Code);
     }
 
     [Fact]
     public async Task Sonraki_kod_en_buyuk_siranin_bir_fazlasi_olmali()
     {
         var storage = new FakeLocalStorage();
-        await storage.SetAsync(LibraryState.LoansKey, new List<Loan>
+        await storage.SetAsync(LibraryState.LoansKey, Saklanan(new List<Loan>
         {
-            new() { Id = "LIB-2026-105", BookId = "B003", BorrowDate = Today.AddDays(-20), DueDate = Today.AddDays(-6), ReturnedAt = Today.AddDays(-8) },
-            new() { Id = "LIB-2026-101", BookId = "B003", BorrowDate = Today.AddDays(-40), DueDate = Today.AddDays(-26), ReturnedAt = Today.AddDays(-30) }
-        });
+            new() { Code = "LIB-2026-105", BookId = "B003", BorrowedAt = Today.AddDays(-20), DueAt = Today.AddDays(-6), ReturnedAt = Today.AddDays(-8) },
+            new() { Code = "LIB-2026-101", BookId = "B003", BorrowedAt = Today.AddDays(-40), DueAt = Today.AddDays(-26), ReturnedAt = Today.AddDays(-30) }
+        }));
         var state = await CreateStateAsync(storage);
 
         var result = await state.BorrowAsync("B001", Form);
 
-        Assert.Equal("LIB-2026-106", result.Loan!.Id);
+        Assert.Equal("LIB-2026-106", result.Loan!.Code);
     }
 
     [Fact]
@@ -95,8 +96,8 @@ public class LibraryStateTests
 
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
 
-        Assert.Equal(Today.Date, loan.BorrowDate.Date);
-        Assert.Equal(Today.Date.AddDays(14), loan.DueDate.Date);
+        Assert.Equal(Today.Date, loan.BorrowedAt.Date);
+        Assert.Equal(Today.Date.AddDays(14), loan.DueAt.Date);
         Assert.Null(loan.ReturnedAt);
         Assert.False(loan.IsExtended);
     }
@@ -109,8 +110,8 @@ public class LibraryStateTests
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
 
         Assert.Equal("B001", loan.BookId);
-        Assert.Equal("Ayşe Yılmaz", loan.BorrowerName);
-        Assert.Equal("ayse@ornek.com", loan.Email);
+        Assert.Equal("Ayşe Yılmaz", loan.Member.FullName);
+        Assert.Equal("ayse@ornek.com", loan.Member.Email);
     }
 
     [Fact]
@@ -143,11 +144,11 @@ public class LibraryStateTests
         var state = await CreateStateAsync();
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
 
-        var result = await state.ExtendAsync(loan.Id);
+        var result = await state.ExtendAsync(loan.Code);
 
-        var updated = state.Loans.Single(l => l.Id == loan.Id);
+        var updated = state.Loans.Single(l => l.Code == loan.Code);
         Assert.True(result.Success);
-        Assert.Equal(Today.Date.AddDays(21), updated.DueDate.Date);
+        Assert.Equal(Today.Date.AddDays(21), updated.DueAt.Date);
         Assert.True(updated.IsExtended);
     }
 
@@ -156,12 +157,12 @@ public class LibraryStateTests
     {
         var state = await CreateStateAsync();
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
-        await state.ExtendAsync(loan.Id);
+        await state.ExtendAsync(loan.Code);
 
-        var result = await state.ExtendAsync(loan.Id);
+        var result = await state.ExtendAsync(loan.Code);
 
         Assert.False(result.Success);
-        Assert.Equal(Today.Date.AddDays(21), state.Loans.Single(l => l.Id == loan.Id).DueDate.Date);
+        Assert.Equal(Today.Date.AddDays(21), state.Loans.Single(l => l.Code == loan.Code).DueAt.Date);
     }
 
     [Fact]
@@ -172,10 +173,10 @@ public class LibraryStateTests
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
         time.Advance(TimeSpan.FromDays(15));
 
-        var result = await state.ExtendAsync(loan.Id);
+        var result = await state.ExtendAsync(loan.Code);
 
         Assert.False(result.Success);
-        Assert.False(state.Loans.Single(l => l.Id == loan.Id).IsExtended);
+        Assert.False(state.Loans.Single(l => l.Code == loan.Code).IsExtended);
     }
 
     // K8
@@ -186,12 +187,12 @@ public class LibraryStateTests
         var state = await CreateStateAsync();
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
 
-        var result = await state.ReturnAsync(loan.Id);
+        var result = await state.ReturnAsync(loan.Code);
 
-        var updated = state.Loans.Single(l => l.Id == loan.Id);
+        var updated = state.Loans.Single(l => l.Code == loan.Code);
         Assert.True(result.Success);
         Assert.Equal(Today.Date, updated.ReturnedAt?.Date);
-        Assert.Equal(LoanState.Returned, LoanRules.GetState(updated, Today));
+        Assert.Equal(LoanState.Returned, LoanRules.GetState(updated.Dates, Today));
     }
 
     [Fact]
@@ -200,7 +201,7 @@ public class LibraryStateTests
         var state = await CreateStateAsync();
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
 
-        await state.ReturnAsync(loan.Id);
+        await state.ReturnAsync(loan.Code);
 
         Assert.Equal(2, BookById(state, "B001").AvailableCopies);
     }
@@ -210,10 +211,10 @@ public class LibraryStateTests
     {
         // Kayıt aktif ama localStorage'daki kopya sayısı zaten toplam kopyaya eşit (tutarsız veri).
         var storage = new FakeLocalStorage();
-        await storage.SetAsync(LibraryState.LoansKey, new List<Loan>
+        await storage.SetAsync(LibraryState.LoansKey, Saklanan(new List<Loan>
         {
-            new() { Id = "LIB-2026-101", BookId = "B003", BorrowDate = Today.AddDays(-2), DueDate = Today.AddDays(12) }
-        });
+            new() { Code = "LIB-2026-101", BookId = "B003", BorrowedAt = Today.AddDays(-2), DueAt = Today.AddDays(12) }
+        }));
         await storage.SetAsync(LibraryState.AvailabilityKey, new Dictionary<string, int> { ["B003"] = 1 });
         var state = await CreateStateAsync(storage);
 
@@ -229,9 +230,9 @@ public class LibraryStateTests
     {
         var state = await CreateStateAsync();
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
-        await state.ReturnAsync(loan.Id);
+        await state.ReturnAsync(loan.Code);
 
-        var result = await state.ReturnAsync(loan.Id);
+        var result = await state.ReturnAsync(loan.Code);
 
         Assert.False(result.Success);
         Assert.Equal(2, BookById(state, "B001").AvailableCopies);
@@ -242,14 +243,14 @@ public class LibraryStateTests
     {
         var state = await CreateStateAsync();
         var loan = (await state.BorrowAsync("B001", Form)).Loan!;
-        await state.ReturnAsync(loan.Id);
+        await state.ReturnAsync(loan.Code);
 
-        var result = await state.ExtendAsync(loan.Id);
+        var result = await state.ExtendAsync(loan.Code);
 
-        var updated = state.Loans.Single(l => l.Id == loan.Id);
+        var updated = state.Loans.Single(l => l.Code == loan.Code);
         Assert.False(result.Success);
         Assert.False(updated.IsExtended);
-        Assert.Equal(Today.Date.AddDays(14), updated.DueDate.Date);
+        Assert.Equal(Today.Date.AddDays(14), updated.DueAt.Date);
     }
 
     // K11
@@ -262,7 +263,7 @@ public class LibraryStateTests
 
         await state.BorrowAsync("B001", Form);
 
-        var loans = await storage.GetAsync<List<Loan>>(LibraryState.LoansKey);
+        var loans = await storage.GetAsync<List<StoredLoan>>(LibraryState.LoansKey);
         var availability = await storage.GetAsync<Dictionary<string, int>>(LibraryState.AvailabilityKey);
         Assert.Single(loans!);
         Assert.Equal(1, availability!["B001"]);
@@ -275,13 +276,13 @@ public class LibraryStateTests
         var first = await CreateStateAsync(storage);
         var borrowed = (await first.BorrowAsync("B001", Form)).Loan!;
         await first.BorrowAsync("B003", Form);
-        await first.ExtendAsync(borrowed.Id);
+        await first.ExtendAsync(borrowed.Code);
 
         // Sayfa yenilenmiş gibi: aynı storage ile sıfırdan başlayan yeni bir LibraryState.
         var second = await CreateStateAsync(storage);
 
         Assert.Equal(2, second.Loans.Count);
-        Assert.True(second.Loans.Single(l => l.Id == borrowed.Id).IsExtended);
+        Assert.True(second.Loans.Single(l => l.Code == borrowed.Code).IsExtended);
         Assert.Equal(1, BookById(second, "B001").AvailableCopies);
         Assert.Equal(0, BookById(second, "B003").AvailableCopies);
     }

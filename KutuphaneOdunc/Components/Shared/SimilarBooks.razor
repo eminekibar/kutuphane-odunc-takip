@@ -28,7 +28,7 @@
     // Aynı kategori, gösterilen kitap hariç, önce ödünç alınabilir olanlar, en fazla 4.
     // OrderByDescending sırayı bozmuyor: aynı gruptakiler books.json'daki sırasıyla kalıyor.
     private List<Book> Similar => Books
-        .Where(b => b.Category == Current.Category && b.Id != Current.Id)
+        .Where(b => b.CategoryId == Current.CategoryId && b.Id != Current.Id)
         .OrderByDescending(b => b.AvailableCopies > 0)
         .Take(MaxCount)
         .ToList();

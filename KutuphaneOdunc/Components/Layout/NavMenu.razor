@@ -51,7 +51,7 @@
 
     private int OpenCount => Library.Loans.Count(l => l.ReturnedAt is null);
 
-    private int OverdueCount => Library.Loans.Count(l => LoanRules.GetState(l, Today) == LoanState.Overdue);
+    private int OverdueCount => Library.Loans.Count(l => LoanRules.GetState(l.Dates, Today) == LoanState.Overdue);
 
     private string BadgeText => OverdueCount > 0
         ? $"({OpenCount} iade edilmemiş kayıt, {OverdueCount} gecikmiş)"

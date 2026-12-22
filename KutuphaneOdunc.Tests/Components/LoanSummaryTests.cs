@@ -10,10 +10,10 @@ public class LoanSummaryTests : BunitContext
 
     private static Loan Kayit(string kod, DateTime teslim, DateTime? iade = null) => new()
     {
-        Id = kod,
+        Code = kod,
         BookId = "B001",
-        BorrowDate = teslim.AddDays(-14),
-        DueDate = teslim,
+        BorrowedAt = teslim.AddDays(-14),
+        DueAt = teslim,
         ReturnedAt = iade
     };
 

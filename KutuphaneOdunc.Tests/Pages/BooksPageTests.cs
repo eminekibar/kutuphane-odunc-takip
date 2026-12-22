@@ -5,6 +5,7 @@ using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Pages;
 
@@ -12,8 +13,8 @@ public class BooksPageTests : BunitContext
 {
     private static List<Book> OrnekKitaplar() => new()
     {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", Category = "Bilgisayar Bilimleri", TotalCopies = 5, AvailableCopies = 3 },
-        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", Category = "Bilim", TotalCopies = 2, AvailableCopies = 0 }
+        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 5, AvailableCopies = 3 },
+        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", CategoryId = Kategori("Bilim").Id, Category = Kategori("Bilim"), TotalCopies = 2, AvailableCopies = 0 }
     };
 
     // Sayfanın kullandığı LibraryState'i gerçek servisler yerine sahte servislerle kurar.

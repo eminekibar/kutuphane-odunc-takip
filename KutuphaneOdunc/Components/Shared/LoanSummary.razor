@@ -25,5 +25,5 @@
     private int OverdueCount => Count(LoanState.Overdue);
     private int ReturnedCount => Count(LoanState.Returned);
 
-    private int Count(LoanState state) => Loans.Count(l => LoanRules.GetState(l, Today) == state);
+    private int Count(LoanState state) => Loans.Count(l => LoanRules.GetState(l.Dates, Today) == state);
 }

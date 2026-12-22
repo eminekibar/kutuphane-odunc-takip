@@ -3,6 +3,7 @@ using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
+using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Components;
 
@@ -15,20 +16,19 @@ public class LoanStatusTests : BunitContext
     }
 
     // Ödünç 1 Kasım, son teslim 15 Kasım.
-    private static readonly DateTime BorrowDate = new(2026, 11, 1);
-    private static readonly DateTime DueDate = new(2026, 11, 15);
+    private static readonly DateTime BorrowedAt = new(2026, 11, 1);
+    private static readonly DateTime DueAt = new(2026, 11, 15);
 
     private static readonly DateTime AktifGun = new(2026, 11, 10);
     private static readonly DateTime GecikmisGun = new(2026, 11, 18);
 
     private static Loan OrnekKayit(DateTime? iadeTarihi = null, bool uzatildi = false) => new()
     {
-        Id = "LIB-2026-101",
+        Code = "LIB-2026-101",
         BookId = "B001",
-        BorrowerName = "Ayşe Yılmaz",
-        Email = "ayse@ornek.com",
-        BorrowDate = BorrowDate,
-        DueDate = DueDate,
+        Member = Uye("Ayşe Yılmaz", "ayse@ornek.com"),
+        BorrowedAt = BorrowedAt,
+        DueAt = DueAt,
         ReturnedAt = iadeTarihi,
         IsExtended = uzatildi
     };
@@ -90,7 +90,7 @@ public class LoanStatusTests : BunitContext
     [Fact]
     public void Son_teslim_gunu_Bugun_son_gun_yazmali()
     {
-        var cut = Ciz(OrnekKayit(), DueDate);
+        var cut = Ciz(OrnekKayit(), DueAt);
 
         Assert.Equal("Aktif", cut.Find(".badge-state").TextContent);
         Assert.Equal("Bugün son gün", cut.Find(".remaining").TextContent);
@@ -104,7 +104,7 @@ public class LoanStatusTests : BunitContext
     [InlineData(0, "Bugün son gün")]
     public void Teslimi_yaklasan_kayitta_etiket_ve_kalan_gun_yazisi_gorunmeli(int kalanGun, string beklenen)
     {
-        var cut = Ciz(OrnekKayit(), DueDate.AddDays(-kalanGun));
+        var cut = Ciz(OrnekKayit(), DueAt.AddDays(-kalanGun));
 
         Assert.Equal("Aktif", cut.Find(".badge-state").TextContent);
         Assert.Equal("Teslimi yaklaşıyor", cut.Find(".badge-due-soon").TextContent);
@@ -115,7 +115,7 @@ public class LoanStatusTests : BunitContext
     [Fact]
     public void Teslimine_4_gun_kalan_kayitta_yaklasiyor_etiketi_gorunmemeli()
     {
-        var cut = Ciz(OrnekKayit(), DueDate.AddDays(-4));
+        var cut = Ciz(OrnekKayit(), DueAt.AddDays(-4));
 
         Assert.Empty(cut.FindAll(".badge-due-soon"));
         Assert.DoesNotContain("due-soon", cut.Find(".loan-status").ClassList);
@@ -224,7 +224,7 @@ public class LoanStatusTests : BunitContext
     public void Ad_kayitli_degilse_odunc_alan_satiri_gorunmemeli()
     {
         var kayit = OrnekKayit();
-        kayit.BorrowerName = "";
+        kayit.Member.FullName = "";
 
         var cut = Ciz(kayit, AktifGun);
 
@@ -282,7 +282,7 @@ public class LoanStatusTests : BunitContext
         var cut = Ciz(kayit, AktifGun);
 
         // Sayfa uzatmadan sonra kartı güncel kayıtla yeniden çiziyor (#16).
-        kayit.DueDate = DueDate.AddDays(7);
+        kayit.DueAt = DueAt.AddDays(7);
         kayit.IsExtended = true;
         cut.Render();
         cut.Find(".calendar-button").Click();

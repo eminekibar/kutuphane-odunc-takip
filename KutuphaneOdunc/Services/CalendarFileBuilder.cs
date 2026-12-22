@@ -10,7 +10,7 @@ public static class CalendarFileBuilder
 {
     private const string LineBreak = "\r\n";
 
-    public static string FileName(Loan loan) => $"{loan.Id}.ics";
+    public static string FileName(Loan loan) => $"{loan.Code}.ics";
 
     // now: dosyanın oluşturulma anı (DTSTAMP). UTC değilse UTC'ye çevrilir.
     public static string Build(Loan loan, string bookTitle, DateTime now)
@@ -25,13 +25,13 @@ public static class CalendarFileBuilder
             "CALSCALE:GREGORIAN",
             "METHOD:PUBLISH",
             "BEGIN:VEVENT",
-            $"UID:{loan.Id}@kutuphane-odunc-takip",
+            $"UID:{loan.Code}@kutuphane-odunc-takip",
             $"DTSTAMP:{stamp.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}",
             // Tüm gün etkinliği: başlangıç teslim günü, bitiş ertesi gün (bitiş günü etkinliğe dahil değil).
-            $"DTSTART;VALUE=DATE:{Date(loan.DueDate)}",
-            $"DTEND;VALUE=DATE:{Date(loan.DueDate.AddDays(1))}",
+            $"DTSTART;VALUE=DATE:{Date(loan.DueAt)}",
+            $"DTEND;VALUE=DATE:{Date(loan.DueAt.AddDays(1))}",
             $"SUMMARY:{Escape($"Kitap iadesi: {bookTitle}")}",
-            $"DESCRIPTION:{Escape($"Ödünç kodu: {loan.Id}")}",
+            $"DESCRIPTION:{Escape($"Ödünç kodu: {loan.Code}")}",
             "END:VEVENT",
             "END:VCALENDAR"
         };

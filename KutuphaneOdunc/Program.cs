@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using KutuphaneOdunc.Components;
 using KutuphaneOdunc.Components.Account;
 using KutuphaneOdunc.Data;
+using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,7 +27,10 @@ builder.Services.AddAuthentication(options =>
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("'DefaultConnection' bağlantı dizesi bulunamadı.");
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connectionString));
+// Blazor Server'da bir kullanıcı bağlantısı (circuit) uzun yaşar ve DbContext aynı anda iki işlemde
+// kullanılamaz. Bu yüzden servisler her işlem için factory'den kısa ömürlü bir context açar.
+// AddDbContextFactory, Identity'nin kullandığı scoped ApplicationDbContext kaydını da yapar.
+builder.Services.AddDbContextFactory<ApplicationDbContext>(options => options.UseSqlite(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // E-posta gönderen bir servis olmadığı için hesap onayı istenmiyor; kayıt olan kullanıcı hemen giriş yapar.

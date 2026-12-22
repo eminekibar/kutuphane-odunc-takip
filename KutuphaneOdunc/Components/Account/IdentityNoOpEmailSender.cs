@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using KutuphaneOdunc.Data;
+using KutuphaneOdunc.Models;
 
 namespace KutuphaneOdunc.Components.Account;
 
