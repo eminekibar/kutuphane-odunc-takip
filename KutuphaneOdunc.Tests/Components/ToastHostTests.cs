@@ -1,5 +1,5 @@
 using Bunit;
-using KutuphaneOdunc.Components;
+using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Services;
 using Microsoft.Extensions.DependencyInjection;
 

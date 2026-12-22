@@ -1,0 +1,36 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="KutuphaneOdunc.styles.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet @rendermode="RenderModeForPage" />
+</head>
+
+<body>
+    <Routes @rendermode="RenderModeForPage" />
+    <script src="js/download.js"></script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // Ön render (prerender) kapalı: açık olsaydı OnInitializedAsync iki kez çalışır ve ilk çalışmada
+    // JS çağrıları (localStorage, dosya indirme) yapılamazdı.
+    private static readonly IComponentRenderMode InteractiveServerWithoutPrerender =
+        new InteractiveServerRenderMode(prerender: false);
+
+    // /Account sayfaları giriş çerezi yazabilmek için sunucuda statik render edilir (etkileşimli değil).
+    private IComponentRenderMode? RenderModeForPage => HttpContext.Request.Path.StartsWithSegments("/Account")
+        ? null
+        : InteractiveServerWithoutPrerender;
+}

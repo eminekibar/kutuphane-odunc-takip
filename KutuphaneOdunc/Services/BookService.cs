@@ -1,20 +1,33 @@
-using System.Net.Http.Json;
+using System.Text.Json;
 using KutuphaneOdunc.Models;
+using Microsoft.Extensions.FileProviders;
 
 namespace KutuphaneOdunc.Services;
 
+// Kitapları wwwroot/data/books.json dosyasından okur. Uygulama artık sunucuda çalıştığı için
+// dosya HTTP isteğiyle değil, doğrudan diskten okunuyor.
 public class BookService : IBookService
 {
-    private readonly HttpClient _http;
+    public const string BooksPath = "data/books.json";
 
-    public BookService(HttpClient http)
+    // JSON'daki alan adları küçük harfle başlıyor (camelCase); Web varsayılanları bunu eşleştirir.
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly IFileProvider _files;
+
+    public BookService(IFileProvider files)
     {
-        _http = http;
+        _files = files;
     }
 
     public async Task<List<Book>> GetBooksAsync()
     {
-        var books = await _http.GetFromJsonAsync<List<Book>>("data/books.json");
+        var file = _files.GetFileInfo(BooksPath);
+        if (!file.Exists)
+            throw new FileNotFoundException("Kitap verisi bulunamadı.", BooksPath);
+
+        await using var stream = file.CreateReadStream();
+        var books = await JsonSerializer.DeserializeAsync<List<Book>>(stream, JsonOptions);
         return books ?? new List<Book>();
     }
 }

@@ -1,9 +1,11 @@
 using KutuphaneOdunc.Services;
-using KutuphaneOdunc.Tests.Fakes;
+using Microsoft.Extensions.FileProviders;
 
 namespace KutuphaneOdunc.Tests.Services;
 
-public class BookServiceTests
+// BookService kitapları wwwroot/data/books.json dosyasından okur. Testler geçici bir klasöre
+// aynı yolda bir dosya yazıp servisi o klasöre bakan bir PhysicalFileProvider ile çalıştırır.
+public sealed class BookServiceTests : IDisposable
 {
     private const string SampleJson = """
         [
@@ -32,17 +34,34 @@ public class BookServiceTests
         ]
         """;
 
-    private static (BookService Service, FakeHttpMessageHandler Handler) CreateService(string json)
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "kutuphane-bookservice-" + Guid.NewGuid().ToString("N"));
+
+    public BookServiceTests()
     {
-        var handler = new FakeHttpMessageHandler(json);
-        var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
-        return (new BookService(http), handler);
+        Directory.CreateDirectory(_root);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch (IOException) { /* geçici klasör */ }
+    }
+
+    private BookService CreateService(string? json)
+    {
+        if (json is not null)
+        {
+            var path = Path.Combine(_root, "data", "books.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, json);
+        }
+
+        return new BookService(new PhysicalFileProvider(_root));
     }
 
     [Fact]
     public async Task Json_dosyasindaki_kitap_sayisi_kadar_kitap_donmeli()
     {
-        var (service, _) = CreateService(SampleJson);
+        var service = CreateService(SampleJson);
 
         var books = await service.GetBooksAsync();
 
@@ -52,7 +71,7 @@ public class BookServiceTests
     [Fact]
     public async Task Kitabin_butun_alanlari_dolu_gelmeli()
     {
-        var (service, _) = CreateService(SampleJson);
+        var service = CreateService(SampleJson);
 
         var book = (await service.GetBooksAsync())[0];
 
@@ -68,20 +87,20 @@ public class BookServiceTests
     }
 
     [Fact]
-    public async Task Istek_data_books_json_adresine_gitmeli()
+    public async Task Dosya_yoksa_anlasilir_bir_hata_vermeli()
     {
-        var (service, handler) = CreateService(SampleJson);
+        var service = CreateService(json: null);
 
-        await service.GetBooksAsync();
+        var error = await Assert.ThrowsAsync<FileNotFoundException>(service.GetBooksAsync);
 
-        Assert.Equal("http://localhost/data/books.json", handler.LastRequestUri?.ToString());
+        Assert.Equal(BookService.BooksPath, error.FileName);
     }
 
     [Fact]
     public async Task Gercek_books_json_dosyasi_okunabilmeli()
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "books.json"));
-        var (service, _) = CreateService(json);
+        var service = CreateService(json);
 
         var books = await service.GetBooksAsync();
 

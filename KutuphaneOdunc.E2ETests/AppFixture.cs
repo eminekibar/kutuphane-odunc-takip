@@ -1,23 +1,23 @@
 using System.Diagnostics;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Microsoft.Playwright;
 
 namespace KutuphaneOdunc.E2ETests;
 
 // Bütün uçtan uca testler için bir kez çalışır:
 // 1. Uygulamayı geçici bir klasöre publish eder.
-// 2. Publish çıktısını testin içinde başlatılan küçük bir web sunucusuyla sunar.
+// 2. Publish çıktısını ayrı bir süreç olarak, boş bir portta ve boş bir veritabanıyla başlatır.
 // 3. Playwright'ın Chromium tarayıcısını kurar ve başlatır.
 public sealed class AppFixture : IAsyncLifetime
 {
-    private WebApplication? _server;
+    private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
+
+    private Process? _app;
     private IPlaywright? _playwright;
     private string _publishDir = "";
+    private readonly StringBuilder _appOutput = new();
 
     public string BaseUrl { get; private set; } = "";
     public IBrowser Browser { get; private set; } = default!;
@@ -31,7 +31,7 @@ public sealed class AppFixture : IAsyncLifetime
         var project = Path.Combine(root, "KutuphaneOdunc", "KutuphaneOdunc.csproj");
         await RunAsync("dotnet", $"publish \"{project}\" -c Release -o \"{_publishDir}\"", root);
 
-        await StartServerAsync(Path.Combine(_publishDir, "wwwroot"));
+        await StartAppAsync();
 
         // İlk çalıştırmada Chromium'u indirir (yaklaşık 150 MB), sonraki çalıştırmalarda hiçbir şey yapmaz.
         var exitCode = Microsoft.Playwright.Program.Main(new[] { "install", "chromium" });
@@ -55,26 +55,80 @@ public sealed class AppFixture : IAsyncLifetime
             await Browser.CloseAsync();
         _playwright?.Dispose();
 
-        if (_server is not null)
-            await _server.StopAsync();
+        if (_app is { HasExited: false })
+        {
+            _app.Kill(entireProcessTree: true);
+            await _app.WaitForExitAsync();
+        }
+        _app?.Dispose();
 
         try { Directory.Delete(_publishDir, recursive: true); } catch { /* geçici klasör, silinemezse sorun değil */ }
     }
 
-    private async Task StartServerAsync(string webRoot)
+    private async Task StartAppAsync()
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { WebRootPath = webRoot });
-        builder.WebHost.UseUrls("http://127.0.0.1:0"); // 0: boş bir port seçilsin
-        builder.Logging.ClearProviders();
+        BaseUrl = $"http://127.0.0.1:{GetFreePort()}";
 
-        _server = builder.Build();
-        _server.UseDefaultFiles();
-        _server.UseStaticFiles(new StaticFileOptions { ServeUnknownFileTypes = true });
-        _server.MapFallbackToFile("index.html"); // /books/B001 gibi adresler de index.html'i alsın
-        await _server.StartAsync();
+        var info = new ProcessStartInfo("dotnet", "KutuphaneOdunc.dll")
+        {
+            // Uygulama wwwroot klasörünü çalıştığı klasöre göre bulur.
+            WorkingDirectory = _publishDir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        info.Environment["ASPNETCORE_URLS"] = BaseUrl;
+        info.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+        // Her test çalıştırması kendi boş veritabanıyla başlar; geliştirme veritabanına dokunulmaz.
+        info.Environment["ConnectionStrings__DefaultConnection"] = $"Data Source={Path.Combine(_publishDir, "e2e.db")}";
 
-        var addresses = _server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
-        BaseUrl = addresses.Addresses.First();
+        _app = Process.Start(info) ?? throw new InvalidOperationException("Uygulama başlatılamadı.");
+        _app.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (_appOutput) _appOutput.AppendLine(e.Data); };
+        _app.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (_appOutput) _appOutput.AppendLine(e.Data); };
+        _app.BeginOutputReadLine();
+        _app.BeginErrorReadLine();
+
+        await WaitUntilReadyAsync();
+    }
+
+    // Uygulama istek kabul edene kadar bekler. Süreç erken kapanırsa çıktısıyla birlikte hata verir.
+    private async Task WaitUntilReadyAsync()
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        var deadline = DateTime.UtcNow + StartupTimeout;
+
+        while (DateTime.UtcNow < deadline)
+        {
+            if (_app!.HasExited)
+                throw new InvalidOperationException($"Uygulama başlarken kapandı (çıkış kodu {_app.ExitCode}):\n{AppOutput}");
+
+            try
+            {
+                using var response = await http.GetAsync(BaseUrl + "/books");
+                if (response.IsSuccessStatusCode)
+                    return;
+            }
+            catch (HttpRequestException) { /* henüz dinlemiyor */ }
+            catch (TaskCanceledException) { /* istek zaman aşımına uğradı */ }
+
+            await Task.Delay(250);
+        }
+
+        throw new TimeoutException($"Uygulama {StartupTimeout.TotalSeconds} saniyede açılmadı:\n{AppOutput}");
+    }
+
+    private string AppOutput
+    {
+        get { lock (_appOutput) return _appOutput.ToString(); }
+    }
+
+    private static int GetFreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 
     private static string FindRepositoryRoot()

@@ -1,7 +1,7 @@
 using System.Reflection;
 using AngleSharp.Dom;
 using Bunit;
-using KutuphaneOdunc.Components;
+using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;

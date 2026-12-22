@@ -482,3 +482,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Uygulamanın yerel SQLite veritabanı (dotnet run ile oluşur)
+kutuphane.db
+kutuphane.db-shm
+kutuphane.db-wal

@@ -1,6 +1,6 @@
 using Bunit;
 using KutuphaneOdunc.Models;
-using KutuphaneOdunc.Pages;
+using KutuphaneOdunc.Components.Pages;
 using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;

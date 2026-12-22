@@ -1,19 +1,80 @@
-using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using KutuphaneOdunc;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using KutuphaneOdunc.Components;
+using KutuphaneOdunc.Components.Account;
+using KutuphaneOdunc.Data;
 using KutuphaneOdunc.Services;
 
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
-builder.RootComponents.Add<App>("#app");
-builder.RootComponents.Add<HeadOutlet>("head::after");
+var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
 
-builder.Services.AddScoped<IBookService, BookService>();
-builder.Services.AddScoped<ILocalStorageService, LocalStorageService>();
+// Oturum ve kimlik (Identity). Giriş, kayıt ve hesap sayfaları Components/Account altında.
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<IdentityUserAccessor>();
+builder.Services.AddScoped<IdentityRedirectManager>();
+builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
+
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = IdentityConstants.ApplicationScheme;
+        options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+    })
+    .AddIdentityCookies();
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("'DefaultConnection' bağlantı dizesi bulunamadı.");
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connectionString));
+builder.Services.AddDatabaseDeveloperPageExceptionFilter();
+
+// E-posta gönderen bir servis olmadığı için hesap onayı istenmiyor; kayıt olan kullanıcı hemen giriş yapar.
+builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = false)
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+
+// Uygulama servisleri. Blazor Server'da scoped servis, her kullanıcı bağlantısı (circuit) için bir tane oluşur.
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IBookService>(sp => new BookService(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
+builder.Services.AddScoped<ILocalStorageService, LocalStorageService>();
 builder.Services.AddScoped<LibraryState>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<ToastService>();
 
-await builder.Build().RunAsync();
+var app = builder.Build();
+
+// Veritabanı yoksa oluşturulur, eksik migration'lar uygulanır. Ayrıca bir kurulum adımı gerekmez.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await db.Database.MigrateAsync();
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseMigrationsEndPoint();
+}
+else
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+
+// Bilinmeyen bir adres doğrudan açılınca boş bir 404 yerine "Sayfa bulunamadı" sayfası gösterilir.
+app.UseStatusCodePagesWithReExecute("/not-found");
+app.UseHttpsRedirection();
+
+app.UseStaticFiles();
+app.UseAntiforgery();
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+// Identity'nin /Account sayfalarının ihtiyaç duyduğu ek adresler (çıkış, harici giriş vb.).
+app.MapAdditionalIdentityEndpoints();
+
+app.Run();

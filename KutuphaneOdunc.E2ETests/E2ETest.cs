@@ -55,8 +55,10 @@ public abstract class E2ETest : IAsyncLifetime
 
     private async Task YuklenmesiniBekleAsync()
     {
-        await Expect(Page.Locator(".loading-progress")).ToHaveCountAsync(0); // Blazor açılış dairesi
-        await Expect(Page.Locator(".loading")).ToHaveCountAsync(0);          // sayfaların "Yükleniyor..." yazısı
+        // Ön render kapalı olduğu için sayfa iskeleti (.page) ancak sunucuyla bağlantı kurulup
+        // ilk çizim yapıldığında görünür; görününce sayfa etkileşime hazırdır.
+        await Expect(Page.Locator(".page")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".loading")).ToHaveCountAsync(0); // sayfaların "Yükleniyor..." yazısı
     }
 
     // localStorage'ı değiştiren bir JavaScript çalıştırır ve sayfayı yeniler (uygulama veriyi açılışta okuyor).
