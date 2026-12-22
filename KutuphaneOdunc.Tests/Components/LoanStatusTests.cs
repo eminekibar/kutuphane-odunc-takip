@@ -1,5 +1,5 @@
 using Bunit;
-using KutuphaneOdunc.Components;
+using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;

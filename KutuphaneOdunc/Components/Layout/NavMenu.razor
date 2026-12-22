@@ -57,9 +57,17 @@
         ? $"({OpenCount} iade edilmemiş kayıt, {OverdueCount} gecikmiş)"
         : $"({OpenCount} iade edilmemiş kayıt)";
 
+    // Sadece sunucuda statik render edilen sayfalarda (/Account/*) dolu gelir; etkileşimli sayfalarda null'dır.
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         Library.OnChange += HandleStateChanged;
+
+        // Statik render'da tarayıcıyla bağlantı olmadığı için kayıtlar (localStorage) okunamaz; menü rozetsiz kalır.
+        if (HttpContext is not null)
+            return;
 
         try
         {

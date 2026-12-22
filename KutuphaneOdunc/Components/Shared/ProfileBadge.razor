@@ -25,12 +25,19 @@
 </div>
 
 @code {
+    // Sadece sunucuda statik render edilen sayfalarda (/Account/*) dolu gelir; etkileşimli sayfalarda null'dır.
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private UserProfile? Profile => Profiles.Profile;
 
     protected override async Task OnInitializedAsync()
     {
         Profiles.OnChange += HandleProfileChanged;
-        await Profiles.InitializeAsync();
+
+        // Statik render'da tarayıcıyla bağlantı olmadığı için localStorage okunamaz; alan profilsiz görünür.
+        if (HttpContext is null)
+            await Profiles.InitializeAsync();
     }
 
     // Profil sayfasında kaydedilince ya da silinince menüdeki alan da güncellensin.

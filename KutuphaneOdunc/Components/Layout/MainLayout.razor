@@ -13,3 +13,10 @@
     @* Bildirimler her sayfada görünsün diye layout'ta duruyor. *@
     <ToastHost />
 </div>
+
+@* Sunucuyla bağlantıda beklenmeyen bir hata olursa Blazor bu alanı görünür yapar. *@
+<div id="blazor-error-ui" role="alert">
+    Beklenmeyen bir hata oluştu.
+    <a href="" class="reload">Sayfayı yenile</a>
+    <button type="button" class="dismiss" aria-label="Kapat">🗙</button>
+</div>
