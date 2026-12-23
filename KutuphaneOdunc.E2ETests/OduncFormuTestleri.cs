@@ -42,7 +42,7 @@ public class OduncFormuTestleri : E2ETest
 
         await Page.Locator("form .btn-outline-secondary").ClickAsync();
 
-        await Expect(Page.Locator("form")).ToHaveCountAsync(0);
+        await Expect(Page.Locator("main form")).ToHaveCountAsync(0);
     }
 
     [Fact]

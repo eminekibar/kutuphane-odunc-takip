@@ -1,0 +1,9 @@
+/* Bootstrap'in varsayılan mavisi yerine uygulamanın ana rengi. */
+.nav-pills ::deep .nav-link {
+    color: var(--renk-ana);
+}
+
+    .nav-pills ::deep .nav-link.active {
+        color: #FFFFFF;
+        background-color: var(--renk-ana);
+    }

@@ -100,7 +100,7 @@ public class KlavyeTestleri : E2ETest
         await Klavye.PressAsync("Enter");
 
         // Form profilden dolu geliyor (#41); doğrudan gönderilebiliyor.
-        await TabIleGitAsync(Page.Locator("form button[type=submit]"));
+        await TabIleGitAsync(Page.Locator("main form button[type=submit]"));
         await Expect(Page.Locator("#borrow-fullname")).ToHaveValueAsync(Ad);
         await Klavye.PressAsync("Enter");
 

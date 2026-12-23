@@ -5,11 +5,21 @@ namespace KutuphaneOdunc.E2ETests;
 
 // Bütün uçtan uca test sınıflarının ortak tabanı.
 // Her test kendi tarayıcı bağlamıyla (context) başlar; localStorage boştur, testler birbirini etkilemez.
+// Testler varsayılan olarak uye1 hesabıyla giriş yapmış başlar (Hesap özelliği); giriş yapmamış
+// kullanıcıyı ya da görevliyi deneyen sınıflar Hesap'ı değiştirir.
 [Collection(AppCollection.Name)]
 public abstract class E2ETest : IAsyncLifetime
 {
     protected const string Ad = "Ayşe Yılmaz";
     protected const string Eposta = "ayse@ornek.com";
+
+    // Örnek verideki deneme hesapları (KutuphaneOdunc/Data/SeedData.cs ile aynı değerler).
+    protected const string UyeEposta = "uye1@kutuphane.test";
+    protected const string GorevliEposta = "gorevli@kutuphane.test";
+    protected const string DenemeSifresi = "Kutuphane1!";
+
+    // Her hesap için giriş bir kez yapılır; oturum çerezi saklanır ve sonraki testlerin bağlamına verilir.
+    private static readonly Dictionary<string, string> Oturumlar = new();
 
     private readonly AppFixture _app;
     private IBrowserContext _context = default!;
@@ -21,15 +31,49 @@ public abstract class E2ETest : IAsyncLifetime
 
     protected IPage Page { get; private set; } = default!;
 
+    // Testin hangi hesapla giriş yapmış başlayacağı. null: giriş yapılmamış.
+    protected virtual string? Hesap => UyeEposta;
+
     public async Task InitializeAsync()
     {
-        _context = await _app.Browser.NewContextAsync(new()
-        {
-            BaseURL = _app.BaseUrl,
-            Locale = "tr-TR",
-            ViewportSize = new() { Width = 1280, Height = 900 }
-        });
+        var options = BaglamAyarlari();
+        if (Hesap is not null)
+            options.StorageState = await OturumAsync(Hesap);
+
+        _context = await _app.Browser.NewContextAsync(options);
         Page = await _context.NewPageAsync();
+    }
+
+    private BrowserNewContextOptions BaglamAyarlari() => new()
+    {
+        BaseURL = _app.BaseUrl,
+        Locale = "tr-TR",
+        ViewportSize = new() { Width = 1280, Height = 900 }
+    };
+
+    private async Task<string> OturumAsync(string eposta)
+    {
+        var anahtar = $"{_app.BaseUrl}|{eposta}";
+        if (Oturumlar.TryGetValue(anahtar, out var kayitli))
+            return kayitli;
+
+        await using var context = await _app.Browser.NewContextAsync(BaglamAyarlari());
+        var page = await context.NewPageAsync();
+        await GirisYapAsync(page, eposta);
+
+        var oturum = await context.StorageStateAsync();
+        Oturumlar[anahtar] = oturum;
+        return oturum;
+    }
+
+    // Giriş formunu doldurup gönderir ve giriş sayfasından çıkılmasını bekler.
+    protected static async Task GirisYapAsync(IPage page, string eposta, string sifre = DenemeSifresi)
+    {
+        await page.GotoAsync("/Account/Login");
+        await page.Locator("#login-email").FillAsync(eposta);
+        await page.Locator("#login-password").FillAsync(sifre);
+        await page.Locator("main form button[type=submit]").ClickAsync();
+        await page.WaitForURLAsync(url => !url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
     }
 
     public Task DisposeAsync() => _context.CloseAsync();
@@ -88,7 +132,7 @@ public abstract class E2ETest : IAsyncLifetime
         await Page.Locator("#borrow-email").BlurAsync();
     }
 
-    protected Task FormuGonderAsync() => Page.Locator("form button[type=submit]").ClickAsync();
+    protected Task FormuGonderAsync() => Page.Locator("main form button[type=submit]").ClickAsync();
 
     // Kitabı ödünç alır ve oluşan ödünç kodunu döndürür.
     protected async Task<string> OduncAlAsync(string kitapId, string ad = Ad, string eposta = Eposta)

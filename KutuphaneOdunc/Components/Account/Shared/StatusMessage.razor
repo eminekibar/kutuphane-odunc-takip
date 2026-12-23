@@ -1,6 +1,7 @@
 ﻿@if (!string.IsNullOrEmpty(DisplayMessage))
 {
-    var statusMessageClass = DisplayMessage.StartsWith("Error") ? "danger" : "success";
+    @* Şablondaki sayfalar "Error", bizim Türkçeleştirdiklerimiz "Hata" ile başlıyor. *@
+    var statusMessageClass = DisplayMessage.StartsWith("Error") || DisplayMessage.StartsWith("Hata") ? "danger" : "success";
     <div class="alert alert-@statusMessageClass" role="alert">
         @DisplayMessage
     </div>
