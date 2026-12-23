@@ -59,17 +59,17 @@ public class LibraryState
         _loans = stored.Select(l => l.ToLoan()).ToList();
     }
 
-    public async Task<ActionResult> BorrowAsync(string bookId, BorrowFormModel form)
+    public async Task<OperationResult> BorrowAsync(string bookId, BorrowFormModel form)
     {
         var book = _books.FirstOrDefault(b => b.Id == bookId);
         if (book is null)
-            return ActionResult.Fail("Kitap bulunamadı.");
+            return OperationResult.Fail("Kitap bulunamadı.");
 
         if (HasActiveLoan(bookId))
-            return ActionResult.Fail("Bu kitap için iade edilmemiş bir ödünç kaydınız var.");
+            return OperationResult.Fail("Bu kitap için iade edilmemiş bir ödünç kaydınız var.");
 
         if (book.AvailableCopies <= 0)
-            return ActionResult.Fail("Bu kitabın şu anda ödünç alınabilir kopyası yok.");
+            return OperationResult.Fail("Bu kitabın şu anda ödünç alınabilir kopyası yok.");
 
         var today = Today;
         var loan = new Loan
@@ -85,14 +85,14 @@ public class LibraryState
         book.AvailableCopies = Math.Max(0, book.AvailableCopies - 1);
 
         await SaveAsync();
-        return ActionResult.Ok($"Kitap ödünç alındı. Ödünç kodunuz: {loan.Code}", loan);
+        return OperationResult.Ok($"Kitap ödünç alındı. Ödünç kodunuz: {loan.Code}", loan);
     }
 
-    public async Task<ActionResult> ExtendAsync(string loanId)
+    public async Task<OperationResult> ExtendAsync(string loanId)
     {
         var loan = _loans.FirstOrDefault(l => l.Code == loanId);
         if (loan is null)
-            return ActionResult.Fail("Ödünç kaydı bulunamadı.");
+            return OperationResult.Fail("Ödünç kaydı bulunamadı.");
 
         var today = Today;
         if (!LoanRules.CanExtend(loan.Dates, today))
@@ -103,24 +103,24 @@ public class LibraryState
                 LoanState.Overdue => "Teslim tarihi geçmiş bir kaydın süresi uzatılamaz.",
                 _ => "Bu kaydın süresi daha önce uzatıldı. Süre yalnızca bir kez uzatılabilir."
             };
-            return ActionResult.Fail(message);
+            return OperationResult.Fail(message);
         }
 
         loan.DueAt = loan.DueAt.AddDays(ExtensionDays);
         loan.IsExtended = true;
 
         await SaveAsync();
-        return ActionResult.Ok($"Süre 7 gün uzatıldı. Yeni teslim tarihi: {loan.DueAt:dd.MM.yyyy}", loan);
+        return OperationResult.Ok($"Süre 7 gün uzatıldı. Yeni teslim tarihi: {loan.DueAt:dd.MM.yyyy}", loan);
     }
 
-    public async Task<ActionResult> ReturnAsync(string loanId)
+    public async Task<OperationResult> ReturnAsync(string loanId)
     {
         var loan = _loans.FirstOrDefault(l => l.Code == loanId);
         if (loan is null)
-            return ActionResult.Fail("Ödünç kaydı bulunamadı.");
+            return OperationResult.Fail("Ödünç kaydı bulunamadı.");
 
         if (loan.ReturnedAt is not null)
-            return ActionResult.Fail("Bu kayıt zaten iade edildi.");
+            return OperationResult.Fail("Bu kayıt zaten iade edildi.");
 
         loan.ReturnedAt = Today;
 
@@ -129,7 +129,7 @@ public class LibraryState
             book.AvailableCopies = Math.Min(book.TotalCopies, book.AvailableCopies + 1);
 
         await SaveAsync();
-        return ActionResult.Ok("Kitap iade edildi.", loan);
+        return OperationResult.Ok("Kitap iade edildi.", loan);
     }
 
     public bool HasActiveLoan(string bookId)

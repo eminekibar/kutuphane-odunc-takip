@@ -67,7 +67,7 @@ public class ToastServiceTests
     public void Islem_sonucu_basariya_gore_dogru_turle_gosterilmeli(bool basarili, ToastKind beklenen)
     {
         var servis = new ToastService();
-        var sonuc = basarili ? ActionResult.Ok("Tamam") : ActionResult.Fail("Olmadı");
+        var sonuc = basarili ? OperationResult.Ok("Tamam") : OperationResult.Fail("Olmadı");
 
         servis.Show(sonuc);
 

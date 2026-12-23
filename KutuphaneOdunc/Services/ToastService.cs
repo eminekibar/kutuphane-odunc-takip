@@ -36,7 +36,7 @@ public class ToastService
     }
 
     // LibraryState işlemlerinin sonucunu doğrudan bildirime çevirir: başarı yeşil, kural ihlali kırmızı.
-    public ToastMessage Show(ActionResult result) =>
+    public ToastMessage Show(OperationResult result) =>
         Show(result.Message, result.Success ? ToastKind.Success : ToastKind.Error);
 
     public void Dismiss(Guid id)
