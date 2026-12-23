@@ -35,6 +35,7 @@ builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // E-posta gönderen bir servis olmadığı için hesap onayı istenmiyor; kayıt olan kullanıcı hemen giriş yapar.
 builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = false)
+    .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
@@ -43,7 +44,7 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 
 // Uygulama servisleri. Blazor Server'da scoped servis, her kullanıcı bağlantısı (circuit) için bir tane oluşur.
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<IBookService>(sp => new BookService(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
+builder.Services.AddScoped<IBookService>(sp => new BookService(sp.GetRequiredService<IWebHostEnvironment>().ContentRootFileProvider));
 builder.Services.AddScoped<ILocalStorageService, LocalStorageService>();
 builder.Services.AddScoped<LibraryState>();
 builder.Services.AddScoped<ProfileService>();
@@ -51,11 +52,13 @@ builder.Services.AddScoped<ToastService>();
 
 var app = builder.Build();
 
-// Veritabanı yoksa oluşturulur, eksik migration'lar uygulanır. Ayrıca bir kurulum adımı gerekmez.
+// Veritabanı yoksa oluşturulur, eksik migration'lar uygulanır, ardından örnek veri
+// (roller, deneme hesapları, kitaplar, ödünç kayıtları) eklenir. Ayrıca bir kurulum adımı gerekmez.
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await db.Database.MigrateAsync();
+    await SeedData.InitializeAsync(scope.ServiceProvider);
 }
 
 if (app.Environment.IsDevelopment())

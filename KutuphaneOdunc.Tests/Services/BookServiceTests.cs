@@ -3,7 +3,7 @@ using Microsoft.Extensions.FileProviders;
 
 namespace KutuphaneOdunc.Tests.Services;
 
-// BookService kitapları wwwroot/data/books.json dosyasından okur. Testler geçici bir klasöre
+// BookService kitapları Data/Seed/books.json dosyasından okur. Testler geçici bir klasöre
 // aynı yolda bir dosya yazıp servisi o klasöre bakan bir PhysicalFileProvider ile çalıştırır.
 public sealed class BookServiceTests : IDisposable
 {
@@ -50,7 +50,7 @@ public sealed class BookServiceTests : IDisposable
     {
         if (json is not null)
         {
-            var path = Path.Combine(_root, "data", "books.json");
+            var path = Path.Combine(_root, BookService.BooksPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, json);
         }
