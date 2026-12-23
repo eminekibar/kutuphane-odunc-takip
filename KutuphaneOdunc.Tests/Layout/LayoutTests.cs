@@ -1,5 +1,6 @@
 using Bunit;
 using System.Reflection;
+using System.Security.Claims;
 using KutuphaneOdunc.Components.Layout;
 using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Components.Pages;
@@ -30,6 +31,13 @@ public class LayoutTests : BunitContext
         }));
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Bugun));
         Services.AddScoped<LibraryState>();
+
+        // Ödünç Kayıtlarım linki ve rozet sadece üyeye görünüyor; testler üye oturumuyla başlıyor.
+        // Rol testleri oturumu kendileri değiştiriyor (bkz. MenuYetkiTests).
+        var auth = AddAuthorization();
+        auth.SetAuthorized("uye1@kutuphane.test");
+        auth.SetRoles(Roles.Member);
+        auth.SetClaims(new Claim(CurrentUser.FullNameClaim, "Deniz Yılmaz"));
     }
 
     private LibraryState Library => Services.GetRequiredService<LibraryState>();

@@ -2,41 +2,39 @@
 
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Identity
-@using KutuphaneOdunc.Data
 
 @inject UserManager<ApplicationUser> UserManager
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Profile</PageTitle>
+<PageTitle>Hesabım - Kütüphane Ödünç Takip</PageTitle>
 
-<h3>Profile</h3>
+<h2>Profil</h2>
 <StatusMessage />
 
 <div class="row">
-    <div class="col-md-6">
+    <div class="col-md-8">
         <EditForm Model="Input" FormName="profile" OnValidSubmit="OnValidSubmitAsync" method="post">
             <DataAnnotationsValidator />
             <ValidationSummary class="text-danger" role="alert" />
             <div class="form-floating mb-3">
-                <input type="text" value="@username" class="form-control" placeholder="Please choose your username." disabled />
-                <label for="username" class="form-label">Username</label>
+                <input id="manage-email" type="email" value="@email" class="form-control" placeholder="E-posta" disabled />
+                <label for="manage-email" class="form-label">E-posta</label>
             </div>
             <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.PhoneNumber" class="form-control" placeholder="Please enter your phone number." />
-                <label for="phone-number" class="form-label">Phone number</label>
-                <ValidationMessage For="() => Input.PhoneNumber" class="text-danger" />
+                <InputText id="manage-fullname" @bind-Value="Input.FullName" class="form-control" autocomplete="name" aria-required="true" placeholder="Ad soyad" />
+                <label for="manage-fullname" class="form-label">Ad soyad</label>
+                <ValidationMessage For="() => Input.FullName" class="text-danger" />
             </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Save</button>
+            <button type="submit" class="w-100 btn btn-lg btn-primary">Kaydet</button>
         </EditForm>
     </div>
 </div>
 
 @code {
     private ApplicationUser user = default!;
-    private string? username;
-    private string? phoneNumber;
+    private string? email;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -47,31 +45,34 @@
     protected override async Task OnInitializedAsync()
     {
         user = await UserAccessor.GetRequiredUserAsync(HttpContext);
-        username = await UserManager.GetUserNameAsync(user);
-        phoneNumber = await UserManager.GetPhoneNumberAsync(user);
+        email = await UserManager.GetEmailAsync(user);
 
-        Input.PhoneNumber ??= phoneNumber;
+        // Form gönderildiyse Input formdan dolu gelir; ilk açılışta kayıtlı ad soyad gösterilir.
+        Input.FullName ??= user.FullName;
     }
 
     private async Task OnValidSubmitAsync()
     {
-        if (Input.PhoneNumber != phoneNumber)
+        var fullName = Input.FullName!.Trim();
+        if (fullName != user.FullName)
         {
-            var setPhoneResult = await UserManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
-            if (!setPhoneResult.Succeeded)
+            user.FullName = fullName;
+            var result = await UserManager.UpdateAsync(user);
+            if (!result.Succeeded)
             {
-                RedirectManager.RedirectToCurrentPageWithStatus("Error: Failed to set phone number.", HttpContext);
+                RedirectManager.RedirectToCurrentPageWithStatus("Hata: Ad soyad kaydedilemedi.", HttpContext);
             }
         }
 
+        // Ad soyad oturum çerezinde de duruyor (full_name claim'i); çerez yeniden yazılmazsa menüde eski ad kalır.
         await SignInManager.RefreshSignInAsync(user);
-        RedirectManager.RedirectToCurrentPageWithStatus("Your profile has been updated", HttpContext);
+        RedirectManager.RedirectToCurrentPageWithStatus("Profiliniz güncellendi.", HttpContext);
     }
 
     private sealed class InputModel
     {
-        [Phone]
-        [Display(Name = "Phone number")]
-        public string? PhoneNumber { get; set; }
+        [Required(ErrorMessage = "Ad soyad zorunludur.")]
+        [StringLength(60, MinimumLength = 3, ErrorMessage = "Ad soyad 3 ile 60 karakter arasında olmalıdır.")]
+        public string? FullName { get; set; }
     }
 }

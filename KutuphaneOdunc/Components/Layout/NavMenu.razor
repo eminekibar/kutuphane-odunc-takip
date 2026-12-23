@@ -1,50 +1,100 @@
 ﻿@implements IDisposable
 @inject LibraryState Library
 @inject TimeProvider Time
+@inject NavigationManager Navigation
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="books">Kütüphane Ödünç Takip</a>
-        <button class="navbar-toggler" title="Menüyü aç/kapat" aria-label="Menüyü aç/kapat"
-                aria-expanded="@(collapseNavMenu ? "false" : "true")" @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
     </div>
 </div>
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+@* Telefonda menüyü açıp kapatan düğme bir onay kutusu; açık/kapalı durumu CSS ile uygulanıyor (:checked).
+   C# koduna ihtiyaç olmadığı için giriş ve kayıt gibi statik render edilen sayfalarda da çalışıyor. *@
+<input type="checkbox" class="navbar-toggler" id="nav-toggle" title="Menüyü aç/kapat" aria-label="Menüyü aç/kapat" />
+
+@* Bir linke basınca telefonda menü kapansın. *@
+<div class="nav-scrollable" onclick="document.getElementById('nav-toggle').checked = false">
     <nav class="flex-column" aria-label="Ana menü">
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="books">
                 <span class="bi bi-book-nav-menu" aria-hidden="true"></span> Kitaplar
             </NavLink>
         </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="my-loans">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Ödünç Kayıtlarım
-                @if (OpenCount > 0)
-                {
-                    @* Sayı ekran okuyucuya rozetten değil, yanındaki görünmeyen metinden okunur. *@
-                    <span class="loan-badge @(OverdueCount > 0 ? "overdue" : "")" aria-hidden="true">@OpenCount</span>
-                    <span class="visually-hidden">@BadgeText</span>
-                }
-            </NavLink>
-        </div>
-        @* #39'daki "Profilim" linkinin yerini aldı; masaüstünde menünün en altında, telefonda listenin sonunda. *@
+
+        <AuthorizeView Roles="@Roles.Member">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="my-loans">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Ödünç Kayıtlarım
+                    @if (OpenCount > 0)
+                    {
+                        @* Sayı ekran okuyucuya rozetten değil, yanındaki görünmeyen metinden okunur. *@
+                        <span class="loan-badge @(OverdueCount > 0 ? "overdue" : "")" aria-hidden="true">@OpenCount</span>
+                        <span class="visually-hidden">@BadgeText</span>
+                    }
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
+        <AuthorizeView Roles="@Roles.Staff">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="staff/loans">
+                    <span class="bi bi-clipboard-nav-menu" aria-hidden="true"></span> Ödünç Yönetimi
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="staff/books">
+                    <span class="bi bi-shelf-nav-menu" aria-hidden="true"></span> Katalog Yönetimi
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-account">
+                    <p class="nav-user">
+                        <span class="visually-hidden">Giriş yapan: </span>
+                        <span class="user-name">@context.User.FindFirst(CurrentUser.FullNameClaim)?.Value</span>
+                    </p>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="Account/Manage">
+                            <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Hesabım
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        @* Çıkış POST ile yapılıyor; AntiforgeryToken, başka bir sitenin kullanıcıyı habersizce çıkarmasını engelliyor. *@
+                        <form action="Account/Logout" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="ReturnUrl" value="books" />
+                            <button type="submit" class="nav-link logout-button">
+                                <span class="bi bi-logout-nav-menu" aria-hidden="true"></span> Çıkış Yap
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="nav-account">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="@LoginHref">
+                            <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Giriş Yap
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="Account/Register">
+                            <span class="bi bi-person-plus-nav-menu" aria-hidden="true"></span> Kayıt Ol
+                        </NavLink>
+                    </div>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+
+        @* Vizedeki tarayıcı profili (localStorage). #87'de oturumdaki kullanıcının ad soyadına bağlanacak. *@
         <ProfileBadge />
     </nav>
 </div>
 
 @code {
-    private bool collapseNavMenu = true;
-
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
-
-    private void ToggleNavMenu()
-    {
-        collapseNavMenu = !collapseNavMenu;
-    }
-
     // Rozet: iade edilmemiş kayıt sayısı (aktif + gecikmiş). Menü her sayfada olduğu için
     // ödünç alma, uzatma ve iade hangi sayfada yapılırsa yapılsın LibraryState.OnChange ile güncellenir.
     private DateTime Today => Time.GetLocalNow().Date;
@@ -57,6 +107,18 @@
         ? $"({OpenCount} iade edilmemiş kayıt, {OverdueCount} gecikmiş)"
         : $"({OpenCount} iade edilmemiş kayıt)";
 
+    // Giriş yapınca kullanıcı bulunduğu sayfaya geri dönsün. Hesap sayfalarındayken (ör. kayıt sayfası) kitaplara döner.
+    private string LoginHref
+    {
+        get
+        {
+            var path = Navigation.ToBaseRelativePath(Navigation.Uri);
+            if (path.StartsWith("Account", StringComparison.OrdinalIgnoreCase))
+                return "Account/Login";
+            return $"Account/Login?returnUrl={Uri.EscapeDataString("/" + path)}";
+        }
+    }
+
     // Sadece sunucuda statik render edilen sayfalarda (/Account/*) dolu gelir; etkileşimli sayfalarda null'dır.
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -64,6 +126,7 @@
     protected override async Task OnInitializedAsync()
     {
         Library.OnChange += HandleStateChanged;
+        Navigation.LocationChanged += HandleLocationChanged;
 
         // Statik render'da tarayıcıyla bağlantı olmadığı için kayıtlar (localStorage) okunamaz; menü rozetsiz kalır.
         if (HttpContext is not null)
@@ -83,8 +146,12 @@
     // OnChange başka bir bileşenden tetikleniyor; InvokeAsync çizimi Blazor'un kendi akışına alır.
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 
+    // Sayfa değişince giriş linkindeki dönüş adresi güncellensin.
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
     public void Dispose()
     {
         Library.OnChange -= HandleStateChanged;
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

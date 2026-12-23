@@ -2,9 +2,19 @@
 @using KutuphaneOdunc.Components.Pages
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
+        @* [Authorize] olan sayfalarda: giriş yapılmamışsa giriş sayfasına yönlendirilir,
+           giriş yapılmış ama rol yetmiyorsa erişim mesajı gösterilir. *@
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
             <NotAuthorized>
-                <RedirectToLogin />
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <PageTitle>Erişim Yok - Kütüphane Ödünç Takip</PageTitle>
+                    <AccessDeniedMessage />
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

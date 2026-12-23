@@ -8,6 +8,9 @@ public class HesapSayfalariTestleri : E2ETest
 {
     public HesapSayfalariTestleri(AppFixture app) : base(app) { }
 
+    // Sayfalar giriş yapmamış kullanıcının göreceği haliyle deneniyor.
+    protected override string? Hesap => null;
+
     [Theory]
     [InlineData("/Account/Login")]
     [InlineData("/Account/Register")]
