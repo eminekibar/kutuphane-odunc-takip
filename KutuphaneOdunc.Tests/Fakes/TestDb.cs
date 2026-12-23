@@ -7,15 +7,19 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KutuphaneOdunc.Tests.Fakes;
 
-// Bellekte, örnek verisi (SeedData) yüklenmiş bir SQLite veritabanı. Her test kendi veritabanını açar.
+// Örnek verisi (SeedData) yüklenmiş bir SQLite veritabanı. Her test kendi veritabanını açar.
+// Bellekteki veritabanı tek bağlantı kullanır; eşzamanlılık testleri bunun yerine geçici bir dosya kullanır,
+// orada her context kendi bağlantısını açar.
 public sealed class TestDb : IAsyncDisposable
 {
-    private readonly SqliteConnection _connection;
+    private readonly SqliteConnection? _connection;
+    private readonly string? _folder;
     private readonly ServiceProvider _services;
 
-    private TestDb(SqliteConnection connection, ServiceProvider services)
+    private TestDb(SqliteConnection? connection, string? folder, ServiceProvider services)
     {
         _connection = connection;
+        _folder = folder;
         _services = services;
     }
 
@@ -31,18 +35,31 @@ public sealed class TestDb : IAsyncDisposable
         // Bellekteki veritabanı bağlantı kapanınca silindiği için bağlantı test boyunca açık kalıyor.
         var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync();
+        return await OlusturAsync(time, options => options.UseSqlite(connection), connection, folder: null);
+    }
 
+    public static Task<TestDb> DosyadaOlusturAsync(TimeProvider time)
+    {
+        var folder = Directory.CreateTempSubdirectory("kutuphane-test-").FullName;
+        // Pooling kapalı: bağlantılar hemen kapansın ve test sonunda dosya silinebilsin.
+        var connectionString = $"Data Source={Path.Combine(folder, "test.db")};Pooling=False";
+        return OlusturAsync(time, options => options.UseSqlite(connectionString), connection: null, folder);
+    }
+
+    private static async Task<TestDb> OlusturAsync(
+        TimeProvider time, Action<DbContextOptionsBuilder> configure, SqliteConnection? connection, string? folder)
+    {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(time);
-        services.AddDbContextFactory<ApplicationDbContext>(options => options.UseSqlite(connection));
+        services.AddDbContextFactory<ApplicationDbContext>(configure);
         services.AddIdentityCore<ApplicationUser>()
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>();
         // Şifre hash'i bilerek yavaş; testlerde şifre denenmediği için tekrar sayısı düşürülüyor.
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1000);
 
-        var testDb = new TestDb(connection, services.BuildServiceProvider());
+        var testDb = new TestDb(connection, folder, services.BuildServiceProvider());
 
         await using var scope = testDb._services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -77,6 +94,9 @@ public sealed class TestDb : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _services.DisposeAsync();
-        await _connection.DisposeAsync();
+        if (_connection is not null)
+            await _connection.DisposeAsync();
+        if (_folder is not null)
+            Directory.Delete(_folder, recursive: true);
     }
 }
