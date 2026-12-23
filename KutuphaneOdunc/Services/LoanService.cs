@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using KutuphaneOdunc.Data;
 using KutuphaneOdunc.Models;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace KutuphaneOdunc.Services;
@@ -13,6 +14,10 @@ public class LoanService : ILoanService
     private const int ExtensionDays = 7;
     private const int FirstSequence = 101;
 
+    // Aynı anda üretilen iki kod çakışırsa kayıt en fazla bu kadar kez denenir.
+    private const int MaxCodeAttempts = 3;
+
+    private const string HasOpenLoan = "Bu kitap için iade edilmemiş bir ödünç kaydınız var.";
     private const string LoanNotFound = "Kayıt bulunamadı.";
 
     private static readonly CompareInfo Turkish = new CultureInfo("tr-TR").CompareInfo;
@@ -44,16 +49,47 @@ public class LoanService : ILoanService
         if (!Validator.TryValidateObject(form, new ValidationContext(form), null, validateAllProperties: true))
             return OperationResult.Fail("Form bilgileri geçersiz.");
 
+        // Bu ön kontroller anlaşılır mesaj vermek için. Aynı anda gelen istekleri bunlar değil,
+        // SaveLoanAsync'teki koşullu UPDATE ve veritabanındaki tekil indeks ayırıyor.
+        await using (var db = await _factory.CreateDbContextAsync())
+        {
+            var copies = await db.Books.Where(b => b.Id == bookId).Select(b => (int?)b.AvailableCopies).SingleOrDefaultAsync();
+            if (copies is null)
+                return OperationResult.Fail("Kitap bulunamadı.");
+
+            if (await db.Loans.AnyAsync(l => l.BookId == bookId && l.MemberId == userId && l.ReturnedAt == null))
+                return OperationResult.Fail(HasOpenLoan);
+
+            if (copies <= 0)
+                return OperationResult.Fail("Bu kitabın şu anda ödünç alınabilir kopyası yok.");
+        }
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await SaveLoanAsync(bookId, userId);
+            }
+            catch (DbUpdateException error) when (IsUniqueViolation(error, "Loans.BookId"))
+            {
+                // Aynı üye aynı kitabı iki sekmeden aynı anda istedi.
+                return OperationResult.Fail(HasOpenLoan);
+            }
+            catch (DbUpdateException error) when (attempt < MaxCodeAttempts && IsUniqueViolation(error, "Loans.Code"))
+            {
+                // Aynı kodu başka bir istek aldı; döngü yeni sırayla tekrar dener.
+            }
+        }
+    }
+
+    // Kopya ve kayıt aynı transaction'da: kayıt eklenemezse alınan kopya da geri gelir.
+    private async Task<OperationResult> SaveLoanAsync(string bookId, string userId)
+    {
         await using var db = await _factory.CreateDbContextAsync();
-
-        if (!await db.Books.AnyAsync(b => b.Id == bookId))
-            return OperationResult.Fail("Kitap bulunamadı.");
-
-        if (await db.Loans.AnyAsync(l => l.BookId == bookId && l.MemberId == userId && l.ReturnedAt == null))
-            return OperationResult.Fail("Bu kitap için iade edilmemiş bir ödünç kaydınız var.");
+        await using var transaction = await db.Database.BeginTransactionAsync();
 
         if (!await TryTakeCopyAsync(db, bookId))
-            return OperationResult.Fail("Bu kitabın şu anda ödünç alınabilir kopyası yok.");
+            return OperationResult.Fail("Bu kitabın son kopyası az önce başka bir üye tarafından ödünç alındı.");
 
         var today = Today;
         var loan = new Loan
@@ -66,6 +102,7 @@ public class LoanService : ILoanService
         };
         db.Loans.Add(loan);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return OperationResult.Ok($"Kitap ödünç alındı. Ödünç kodunuz: {loan.Code}", loan);
     }
@@ -138,19 +175,32 @@ public class LoanService : ILoanService
         if (!await _currentUser.IsInRoleAsync(Roles.Staff))
             return OperationResult.Fail("Bu işlem için görevli yetkisi gerekir.");
 
+        var staffId = await _currentUser.GetUserIdAsync();
+        DateTime? returnedAt = Today;
+
         await using var db = await _factory.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
 
-        var loan = await db.Loans.Include(l => l.Book).SingleOrDefaultAsync(l => l.Code == code);
-        if (loan is null)
-            return OperationResult.Fail(LoanNotFound);
+        // Sadece hâlâ açık olan kayıt güncellenir; ikinci istek 0 satır günceller ve kopyaya dokunmaz.
+        var returned = await db.Loans
+            .Where(l => l.Code == code && l.ReturnedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.ReturnedAt, returnedAt)
+                .SetProperty(l => l.ReturnedByStaffId, staffId));
 
-        if (loan.ReturnedAt is not null)
-            return OperationResult.Fail("Bu kayıt zaten iade edilmiş; kopya sayısı değişmedi.");
+        if (returned == 0)
+        {
+            return await db.Loans.AnyAsync(l => l.Code == code)
+                ? OperationResult.Fail("Bu kayıt zaten iade edilmiş; kopya sayısı değişmedi.")
+                : OperationResult.Fail(LoanNotFound);
+        }
 
-        loan.ReturnedAt = Today;
-        loan.ReturnedByStaffId = await _currentUser.GetUserIdAsync();
-        loan.Book.AvailableCopies = Math.Min(loan.Book.TotalCopies, loan.Book.AvailableCopies + 1);
-        await db.SaveChangesAsync();
+        await db.Books
+            .Where(b => b.Loans.Any(l => l.Code == code) && b.AvailableCopies < b.TotalCopies)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.AvailableCopies, b => b.AvailableCopies + 1));
+
+        var loan = await db.Loans.AsNoTracking().Include(l => l.Book).SingleAsync(l => l.Code == code);
+        await transaction.CommitAsync();
 
         return OperationResult.Ok(
             $"İade alındı. {loan.Book.Title} için kullanılabilir kopya: {loan.Book.AvailableCopies}.", loan);
@@ -203,17 +253,24 @@ public class LoanService : ILoanService
         Turkish.IndexOf(value, text, CompareOptions.IgnoreCase) >= 0
         || value.Contains(text, StringComparison.OrdinalIgnoreCase);
 
-    // Kopyayı düşürür; kopya yoksa false döner. Değişiklik kayıtla birlikte SaveChanges'te yazılır.
-    // Aynı anda gelen iki istek burada henüz ayrılmıyor; koşullu UPDATE'e #82'de çevrilecek.
+    // Kontrol ve düşürme tek bir UPDATE. Son kopyayı aynı anda isteyen iki kişiden ikincisinde
+    // "AvailableCopies > 0" artık doğru olmadığı için 0 satır güncellenir ve false döner.
     private static async Task<bool> TryTakeCopyAsync(ApplicationDbContext db, string bookId)
     {
-        var book = await db.Books.SingleAsync(b => b.Id == bookId);
-        if (book.AvailableCopies <= 0)
-            return false;
+        var taken = await db.Books
+            .Where(b => b.Id == bookId && b.AvailableCopies > 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.AvailableCopies, b => b.AvailableCopies - 1));
 
-        book.AvailableCopies--;
-        return true;
+        return taken == 1;
     }
+
+    // SQLite hata mesajında ihlal edilen kolonları yazıyor: "UNIQUE constraint failed: Loans.Code".
+    private static bool IsUniqueViolation(DbUpdateException error, string column) =>
+        error.InnerException is SqliteException { SqliteExtendedErrorCode: SqliteUniqueConstraint } sqlite
+        && sqlite.Message.Contains(column, StringComparison.Ordinal);
+
+    // SQLITE_CONSTRAINT_UNIQUE
+    private const int SqliteUniqueConstraint = 2067;
 
     // LIB-{yıl}-{sıra}. Sıra o yılın en büyük sırasının bir fazlası, yılın ilk kaydında 101.
     private static async Task<string> NextCodeAsync(ApplicationDbContext db, int year)
