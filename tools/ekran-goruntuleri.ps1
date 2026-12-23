@@ -16,7 +16,7 @@ $ErrorActionPreference = "Stop"
 
 $root      = Split-Path -Parent $PSScriptRoot
 $outDir    = Join-Path $root "docs\images"
-$booksPath = Join-Path $root "KutuphaneOdunc\wwwroot\data\books.json"
+$booksPath = Join-Path $root "KutuphaneOdunc\Data\Seed\books.json"
 $cli       = Join-Path $root "KutuphaneOdunc.E2ETests\bin\Debug\net8.0\playwright.ps1"
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 

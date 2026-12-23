@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace KutuphaneOdunc.Tests.Data;
 
-// wwwroot/data/books.json dosyasının ödevdeki kurallara uyduğunu kontrol eder.
+// Data/Seed/books.json dosyasının ödevdeki kurallara uyduğunu kontrol eder.
 // books.json ve kapak görselleri test çıktısına TestData/ altına kopyalanır (bkz. KutuphaneOdunc.Tests.csproj).
 public class BooksJsonTests
 {

@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Örnek veri uygulama açılırken çıktı klasöründen okunuyor (bkz. Data/SeedData.cs). -->
+    <Content Update="Data\Seed\books.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\KutuphaneOdunc.Models\KutuphaneOdunc.Models.csproj" />
   </ItemGroup>
 

@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\KutuphaneOdunc\wwwroot\data\books.json" Link="TestData\books.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\KutuphaneOdunc\Data\Seed\books.json" Link="TestData\books.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\KutuphaneOdunc\wwwroot\images\*.svg" Link="TestData\images\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -4,11 +4,11 @@ using Microsoft.Extensions.FileProviders;
 
 namespace KutuphaneOdunc.Services;
 
-// Kitapları wwwroot/data/books.json dosyasından okur. Uygulama artık sunucuda çalıştığı için
+// Kitapları Data/Seed/books.json dosyasından okur. Uygulama artık sunucuda çalıştığı için
 // dosya HTTP isteğiyle değil, doğrudan diskten okunuyor.
 public class BookService : IBookService
 {
-    public const string BooksPath = "data/books.json";
+    public const string BooksPath = "Data/Seed/books.json";
 
     // JSON'daki alan adları küçük harfle başlıyor (camelCase); Web varsayılanları bunu eşleştirir.
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
