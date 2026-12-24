@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using System.Linq.Expressions;
 using KutuphaneOdunc.Data;
 using KutuphaneOdunc.Models;
@@ -19,8 +18,6 @@ public class LoanService : ILoanService
 
     private const string HasOpenLoan = "Bu kitap için iade edilmemiş bir ödünç kaydınız var.";
     private const string LoanNotFound = "Kayıt bulunamadı.";
-
-    private static readonly CompareInfo Turkish = new CultureInfo("tr-TR").CompareInfo;
 
     private static readonly Expression<Func<Loan, LoanView>> ToView = l => new LoanView(
         l.Code, l.BookId, l.Book.Title, l.Member.FullName, l.Member.Email ?? "",
@@ -222,7 +219,11 @@ public class LoanService : ILoanService
         if (string.IsNullOrEmpty(text))
             return loans;
 
-        return loans.Where(l => Contains(l.Code, text) || Contains(l.BookTitle, text) || Contains(l.MemberName, text)).ToList();
+        return loans
+            .Where(l => TurkishText.Contains(l.Code, text)
+                || TurkishText.Contains(l.BookTitle, text)
+                || TurkishText.Contains(l.MemberName, text))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<LoanView>> GetOverdueLoansAsync()
@@ -247,11 +248,6 @@ public class LoanService : ILoanService
         LoanState.Active => loans.Where(l => l.ReturnedAt == null && l.DueAt >= today),
         _ => loans
     };
-
-    // Kod büyük I ile yazılıyor (LIB); Türkçe karşılaştırmada "lib" onunla eşleşmediği için ikisi de deneniyor.
-    private static bool Contains(string value, string text) =>
-        Turkish.IndexOf(value, text, CompareOptions.IgnoreCase) >= 0
-        || value.Contains(text, StringComparison.OrdinalIgnoreCase);
 
     // Kontrol ve düşürme tek bir UPDATE. Son kopyayı aynı anda isteyen iki kişiden ikincisinde
     // "AvailableCopies > 0" artık doğru olmadığı için 0 satır güncellenir ve false döner.

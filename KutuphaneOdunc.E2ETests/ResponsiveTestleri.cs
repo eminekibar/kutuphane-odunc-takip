@@ -134,6 +134,22 @@ public class ResponsiveTestleri : E2ETest
     [InlineData(375)]
     [InlineData(768)]
     [InlineData(1280)]
+    public async Task Katalog_yonetimi_tablo_ve_formla_tasmamali(int genislik)
+    {
+        await GirisYapAsync(Page, GorevliEposta);
+        await GenislikAyarlaAsync(genislik);
+        await GitAsync("/staff/books");
+        await Expect(Page.Locator(".book-row")).Not.ToHaveCountAsync(0);
+
+        await Page.Locator(".edit-button").First.ClickAsync();
+        await Expect(Page.Locator(".book-edit-form")).ToBeVisibleAsync();
+        await KontrolEtAsync("katalog-yonetimi", genislik);
+    }
+
+    [Theory]
+    [InlineData(375)]
+    [InlineData(768)]
+    [InlineData(1280)]
     public async Task Menu_rozet_ve_profil_alaniyla_tasmamali(int genislik)
     {
         await GenislikAyarlaAsync(genislik);

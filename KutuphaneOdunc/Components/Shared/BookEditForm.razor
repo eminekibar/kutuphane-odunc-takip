@@ -1,0 +1,113 @@
+@* <form> etiketini EditForm ürettiği için scoped CSS ona ulaşmıyor; kutu görünümü bu div'de (BorrowForm ile aynı). *@
+<div class="book-edit-form">
+    <EditForm Model="Model" OnValidSubmit="SubmitAsync" novalidate>
+        <DataAnnotationsValidator />
+
+        @* tabindex="-1": sayfa form açılınca odağı buraya taşıyor. *@
+        <h2 @ref="headingElement" class="form-title" tabindex="-1">@Heading</h2>
+
+        <div class="fields">
+            <div class="field wide">
+                <label for="edit-title">Kitap adı</label>
+                <InputText id="edit-title" class="form-control" @bind-Value="Model.Title" />
+                <ValidationMessage For="() => Model.Title" />
+            </div>
+
+            <div class="field">
+                <label for="edit-author">Yazar</label>
+                <InputText id="edit-author" class="form-control" @bind-Value="Model.Author" />
+                <ValidationMessage For="() => Model.Author" />
+            </div>
+
+            <div class="field">
+                <label for="edit-category">Kategori</label>
+                <InputSelect id="edit-category" class="form-select" @bind-Value="Model.CategoryId">
+                    <option value="0">Kategori seçin</option>
+                    @foreach (var category in Categories)
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => Model.CategoryId" />
+            </div>
+
+            <div class="field">
+                <label for="edit-publisher">Yayınevi</label>
+                <InputText id="edit-publisher" class="form-control" @bind-Value="Model.Publisher" />
+                <ValidationMessage For="() => Model.Publisher" />
+            </div>
+
+            <div class="field">
+                <label for="edit-year">Basım yılı</label>
+                <InputNumber id="edit-year" class="form-control" @bind-Value="Model.PublicationYear"
+                             ParsingErrorMessage="Basım yılı sayı olmalıdır." />
+                <ValidationMessage For="() => Model.PublicationYear" />
+            </div>
+
+            <div class="field">
+                <label for="edit-copies">Toplam kopya</label>
+                <InputNumber id="edit-copies" class="form-control" aria-describedby="@(OpenLoanCount > 0 ? "edit-copies-note" : null)"
+                             @bind-Value="Model.TotalCopies" ParsingErrorMessage="Toplam kopya sayı olmalıdır." />
+                @if (OpenLoanCount > 0)
+                {
+                    <p id="edit-copies-note" class="note">Şu an ödünçte: @OpenLoanCount. Toplam kopya bunun altına inemez.</p>
+                }
+                <ValidationMessage For="() => Model.TotalCopies" />
+            </div>
+
+            <div class="field">
+                <label for="edit-cover">Kapak görseli adresi (isteğe bağlı)</label>
+                <InputText id="edit-cover" class="form-control" placeholder="images/B001.svg" @bind-Value="Model.CoverUrl" />
+                <ValidationMessage For="() => Model.CoverUrl" />
+            </div>
+        </div>
+
+        <div class="buttons">
+            <button type="submit" class="btn btn-primary save-button" disabled="@saving">@(saving ? "Kaydediliyor…" : "Kaydet")</button>
+            <button type="button" class="btn btn-outline-secondary cancel-button" disabled="@saving" @onclick="OnCancel">Vazgeç</button>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public BookEditModel Model { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Category> Categories { get; set; } = [];
+
+    [Parameter]
+    public string Heading { get; set; } = "Kitap bilgileri";
+
+    // İade edilmemiş kayıt sayısı. Sadece bilgi için; asıl kontrol CatalogAdminService'te.
+    [Parameter]
+    public int OpenLoanCount { get; set; }
+
+    [Parameter]
+    public EventCallback<BookEditModel> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private ElementReference headingElement;
+    private bool saving;
+
+    public ValueTask FocusAsync() => headingElement.FocusAsync();
+
+    // Sadece bütün doğrulamalar geçince çağrılır. Kayıt sürerken buton pasif: çift tıklama iki istek göndermez.
+    private async Task SubmitAsync()
+    {
+        if (saving)
+            return;
+
+        saving = true;
+        try
+        {
+            await OnSave.InvokeAsync(Model);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

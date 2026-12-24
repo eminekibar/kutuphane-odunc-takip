@@ -1,0 +1,80 @@
+.book-edit-form {
+    max-width: 800px;
+    padding: 1.25rem;
+    background-color: #FFFFFF;
+    border: 1px solid var(--renk-kenar);
+    border-radius: 8px;
+}
+
+.form-title {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+    .form-title:focus {
+        outline: none;
+    }
+
+.fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.field ::deep .form-control:focus,
+.field ::deep .form-select:focus {
+    border-color: var(--renk-ana);
+    box-shadow: 0 0 0 0.2rem rgba(30, 77, 140, 0.25);
+}
+
+.field ::deep .invalid {
+    border-color: var(--renk-tehlike);
+    outline: none;
+}
+
+    .field ::deep .invalid:focus {
+        box-shadow: 0 0 0 0.2rem rgba(180, 35, 24, 0.25);
+    }
+
+.field ::deep .validation-message {
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+    color: var(--renk-tehlike);
+}
+
+.note {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--renk-yazi-soluk);
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+@media (max-width: 575.98px) {
+    .buttons .btn {
+        flex: 1 1 100%;
+    }
+}
+
+@media (min-width: 768px) {
+    .fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .wide {
+        grid-column: 1 / -1;
+    }
+}
