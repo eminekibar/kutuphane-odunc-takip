@@ -48,6 +48,7 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<ICatalogAdminService, CatalogAdminService>();
 builder.Services.AddScoped<ILoanService, LoanService>();
 builder.Services.AddScoped<IBookService>(sp => new BookService(sp.GetRequiredService<IWebHostEnvironment>().ContentRootFileProvider));
 builder.Services.AddScoped<ILocalStorageService, LocalStorageService>();

@@ -1,9 +1,218 @@
 @page "/staff/books"
 @attribute [Authorize(Roles = Roles.Staff)]
-
-@* Yer tutucu: menü linki ve yetki kontrolü bu kartta (#80) kuruldu. Sayfanın kendisi #86'da yazılacak. *@
+@inject ICatalogService Catalog
+@inject ICatalogAdminService CatalogAdmin
+@inject ToastService Toasts
 
 <PageTitle>Katalog Yönetimi - Kütüphane Ödünç Takip</PageTitle>
 
 <h1>Katalog Yönetimi</h1>
-<p>Bu sayfa hazırlanıyor.</p>
+<p class="lead-text">Kitap ekleyebilir, bilgilerini ve toplam kopya sayısını değiştirebilirsiniz.</p>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (books is null)
+{
+    <p class="loading" role="status">Yükleniyor...</p>
+}
+else
+{
+    @if (feedback is not null)
+    {
+        @* tabindex="-1": kutu Tab sırasına girmez ama koddan odaklanabilir. *@
+        <div @ref="feedbackBox" tabindex="-1" class="alert alert-success feedback" role="status">@feedback</div>
+    }
+
+    @if (editModel is not null)
+    {
+        <div class="edit-area">
+            @if (saveError is not null)
+            {
+                <div class="alert alert-danger save-error" role="alert">@saveError</div>
+            }
+            @* @key: başka bir kitabın Düzenle'sine basılınca form eski hata mesajlarıyla kalmasın, baştan oluşsun. *@
+            <BookEditForm @key="editModel" @ref="form" Model="editModel" Categories="categories"
+                          Heading="@(editing is null ? "Yeni kitap" : $"Kitabı düzenle: {editing.Title}")"
+                          OpenLoanCount="@(editing is null ? 0 : OnLoan(editing))"
+                          OnSave="SaveAsync" OnCancel="CloseForm" />
+        </div>
+    }
+
+    <div class="toolbar">
+        <div class="search">
+            <label for="staff-book-search">Kitap adı veya yazar</label>
+            <input id="staff-book-search" type="search" class="form-control" @bind="searchText" @bind:event="oninput" />
+        </div>
+        <button @ref="newButton" type="button" class="btn btn-primary new-book" @onclick="OpenNew">Yeni kitap</button>
+    </div>
+
+    <p class="result-count" aria-live="polite">@VisibleBooks.Count kitap listeleniyor</p>
+
+    @if (VisibleBooks.Count > 0)
+    {
+        @* data-label: telefonda tablo kartlara dönüşünce sütun adı her değerin yanında CSS ile gösteriliyor. *@
+        <table class="books">
+            <thead>
+                <tr>
+                    <th scope="col">Kitap</th>
+                    <th scope="col">Kategori</th>
+                    <th scope="col" class="number">Toplam</th>
+                    <th scope="col" class="number">Kullanılabilir</th>
+                    <th scope="col" class="number">Ödünçte</th>
+                    <th scope="col"><span class="visually-hidden">İşlem</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var book in VisibleBooks)
+                {
+                    <tr @key="book.Id" class="book-row">
+                        <td class="book">
+                            <div class="book-cell">
+                                <img class="cover" src="@(book.CoverUrl ?? DefaultCover)" alt=""
+                                     onerror="this.onerror=null;this.src='images/default.svg'" />
+                                <div>
+                                    <span class="book-title">@book.Title</span>
+                                    <span class="book-author">@book.Author · @book.Id</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Kategori">@book.CategoryName</td>
+                        <td data-label="Toplam" class="number total">@book.TotalCopies</td>
+                        <td data-label="Kullanılabilir" class="number available">@book.AvailableCopies</td>
+                        <td data-label="Ödünçte" class="number on-loan">@OnLoan(book)</td>
+                        <td class="action">
+                            <button type="button" class="btn btn-outline-primary edit-button"
+                                    aria-label="@($"Düzenle: {book.Title}")" @onclick="() => OpenEdit(book)">
+                                Düzenle
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private const string DefaultCover = "images/default.svg";
+
+    private IReadOnlyList<BookView>? books;
+    private IReadOnlyList<Category> categories = [];
+    private string searchText = "";
+    private string? errorMessage;
+    private string? feedback;
+
+    // Form açıksa dolu. editing: düzenlenen kitap, yeni kitapta null.
+    private BookEditModel? editModel;
+    private BookView? editing;
+    private string? saveError;
+
+    private BookEditForm? form;
+    private ElementReference feedbackBox;
+    private ElementReference newButton;
+
+    private enum FocusTarget { None, Form, Feedback, NewButton }
+
+    // Açılan ya da kapanan formdan sonra odağın gideceği yer; çizim bitince taşınır.
+    private FocusTarget pendingFocus;
+
+    private static int OnLoan(BookView book) => book.TotalCopies - book.AvailableCopies;
+
+    private List<BookView> VisibleBooks
+    {
+        get
+        {
+            var text = searchText.Trim();
+            return books!
+                .Where(b => text == "" || TurkishText.Contains(b.Title, text) || TurkishText.Contains(b.Author, text))
+                .ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            categories = await Catalog.GetCategoriesAsync();
+            books = await Catalog.GetBooksAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Kitaplar yüklenemedi. Sayfayı yenileyip tekrar deneyin.";
+        }
+    }
+
+    private void OpenNew() => OpenForm(null, new BookEditModel());
+
+    private void OpenEdit(BookView book) => OpenForm(book, new BookEditModel
+    {
+        Title = book.Title,
+        Author = book.Author,
+        CategoryId = book.CategoryId,
+        Publisher = book.Publisher,
+        PublicationYear = book.PublicationYear,
+        TotalCopies = book.TotalCopies,
+        CoverUrl = book.CoverUrl
+    });
+
+    private void OpenForm(BookView? book, BookEditModel model)
+    {
+        editing = book;
+        editModel = model;
+        saveError = null;
+        feedback = null;
+        pendingFocus = FocusTarget.Form;
+    }
+
+    private void CloseForm()
+    {
+        editModel = null;
+        saveError = null;
+        pendingFocus = FocusTarget.NewButton;
+    }
+
+    private async Task SaveAsync(BookEditModel model)
+    {
+        var result = editing is null
+            ? await CatalogAdmin.CreateBookAsync(model)
+            : await CatalogAdmin.UpdateBookAsync(editing.Id, model);
+
+        // Reddedilse de tablo yenilenir: bu arada bir üye kitabı ödünç almış olabilir.
+        books = await Catalog.GetBooksAsync();
+
+        if (!result.Success)
+        {
+            if (editing is not null)
+                editing = books.FirstOrDefault(b => b.Id == editing.Id) ?? editing;
+            saveError = result.Message;
+            return;
+        }
+
+        Toasts.Show(result);
+        feedback = result.Message;
+        editModel = null;
+        saveError = null;
+        pendingFocus = FocusTarget.Feedback;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var target = pendingFocus;
+        pendingFocus = FocusTarget.None;
+
+        switch (target)
+        {
+            case FocusTarget.Form when form is not null:
+                await form.FocusAsync();
+                break;
+            case FocusTarget.Feedback:
+                await feedbackBox.FocusAsync();
+                break;
+            case FocusTarget.NewButton:
+                await newButton.FocusAsync();
+                break;
+        }
+    }
+}

@@ -101,6 +101,18 @@ public class ErisilebilirlikTestleri : E2ETest
     }
 
     [Fact]
+    public async Task Katalog_yonetimi_hatali_form_acikken_WCAG_ihlali_icermemeli()
+    {
+        await GirisYapAsync(Page, GorevliEposta);
+        await GitAsync("/staff/books");
+        await Page.Locator(".new-book").ClickAsync();
+        await Page.Locator(".save-button").ClickAsync();
+        await Expect(Page.Locator(".validation-message")).ToHaveCountAsync(4);
+
+        await TaraAsync();
+    }
+
+    [Fact]
     public async Task Profil_sayfasi_bos_dolu_ve_silme_sorusuyla_WCAG_ihlali_icermemeli()
     {
         await GitAsync("/profile");
