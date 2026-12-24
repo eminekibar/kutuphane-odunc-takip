@@ -201,4 +201,36 @@ public class ResponsiveTestleri : E2ETest
         Assert.True(kutu!.X >= 0 && kutu.X + kutu.Width <= genislik,
             $"Bildirim {genislik}px genişlikte ekranın dışına taşıyor: x={kutu.X}, genişlik={kutu.Width}.");
     }
+
+    // #88: final sayfaları
+
+    [Theory]
+    [InlineData(375)]
+    [InlineData(768)]
+    [InlineData(1280)]
+    public async Task Odunc_yonetimi_onay_sorusuyla_tasmamali(int genislik)
+    {
+        await GirisYapAsync(Page, GorevliEposta);
+        await GenislikAyarlaAsync(genislik);
+        await GitAsync("/staff/loans");
+        await Page.Locator(".view-all").ClickAsync();
+        await Page.Locator(".return-button").First.ClickAsync();
+
+        await Expect(Page.Locator(".confirm")).ToBeVisibleAsync();
+        await KontrolEtAsync("odunc-yonetimi", genislik);
+    }
+
+    [Theory]
+    [InlineData(375)]
+    [InlineData(768)]
+    [InlineData(1280)]
+    public async Task Giris_sayfasi_tasmamali(int genislik)
+    {
+        await Page.Context.ClearCookiesAsync();
+        await GenislikAyarlaAsync(genislik);
+        await Page.GotoAsync("/Account/Login");
+
+        await Expect(Page.Locator("#login-email")).ToBeVisibleAsync();
+        await KontrolEtAsync("giris", genislik, tamSayfa: false);
+    }
 }

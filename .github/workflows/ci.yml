@@ -30,3 +30,15 @@ jobs:
       # Chromium'u ve Linux'ta çalışması için gereken sistem paketlerini kurar.
       - run: pwsh KutuphaneOdunc.E2ETests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium
       - run: dotnet test KutuphaneOdunc.E2ETests --no-build -c Release --logger "console;verbosity=normal"
+        env:
+          # Her tarayıcı bağlamının Playwright trace'i kaydedilir (E2ETest.cs); sadece hata olursa yükleniyor.
+          E2E_TRACE: "1"
+      # İndirilen zip https://trace.playwright.dev adresinde ya da "playwright show-trace" ile açılır.
+      - name: Playwright trace'lerini yükle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: KutuphaneOdunc.E2ETests/bin/Release/net8.0/TestResults/playwright-traces/
+          retention-days: 7
+          if-no-files-found: ignore

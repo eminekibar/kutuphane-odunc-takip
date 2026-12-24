@@ -152,4 +152,37 @@ public class ErisilebilirlikTestleri : E2ETest
 
         await TaraAsync();
     }
+
+    // #88: final sayfaları
+
+    [Fact]
+    public async Task Odunc_yonetimi_onay_sorusu_ve_sonucla_WCAG_ihlali_icermemeli()
+    {
+        await GirisYapAsync(Page, GorevliEposta);
+        await GitAsync("/staff/loans");
+        await TaraAsync();
+
+        await Page.Locator(".view-all").ClickAsync();
+        await Page.Locator(".return-button").First.ClickAsync();
+        await Expect(Page.Locator(".confirm")).ToBeVisibleAsync();
+        await TaraAsync();
+
+        await Page.Locator(".confirm-yes").ClickAsync();
+        await Expect(Page.Locator(".feedback")).ToBeVisibleAsync();
+        await TaraAsync();
+    }
+
+    [Fact]
+    public async Task Giris_sayfasi_hatali_girisle_WCAG_ihlali_icermemeli()
+    {
+        await Page.Context.ClearCookiesAsync();
+        await Page.GotoAsync("/Account/Login");
+        await TaraAsync();
+
+        await Page.Locator("#login-email").FillAsync(UyeEposta);
+        await Page.Locator("#login-password").FillAsync("yanlis-sifre");
+        await Page.Locator("main form button[type=submit]").ClickAsync();
+        await Expect(Page.Locator("main .alert-danger, main [role=alert]").First).ToBeVisibleAsync();
+        await TaraAsync();
+    }
 }

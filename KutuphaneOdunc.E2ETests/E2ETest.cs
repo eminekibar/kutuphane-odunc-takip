@@ -43,9 +43,19 @@ public abstract class E2ETest : IAsyncLifetime
     // xUnit bir sınıfın testlerini art arda çalıştırıyor; sınıf değişince sıfırlanır.
     private static Type? _sonSinif;
 
+    // true ise veritabanı bu sınıfın her testinden önce sıfırlanır (kabul senaryoları, #88).
+    protected virtual bool HerTesteTemizVeritabani => false;
+
+    // İkinci oturumlar (YeniOturumAsync); test bitince kapatılır.
+    private readonly List<IBrowserContext> _digerBaglamlar = new();
+
+    // E2E_TRACE=1 ise her bağlamın Playwright trace'i TestResults/playwright-traces altına kaydedilir.
+    // CI bu klasörü sadece testler başarısız olunca artifact olarak yüklüyor.
+    private static readonly bool TraceAcik = Environment.GetEnvironmentVariable("E2E_TRACE") == "1";
+
     public async Task InitializeAsync()
     {
-        if (_sonSinif != GetType())
+        if (_sonSinif != GetType() || HerTesteTemizVeritabani)
         {
             await _app.VeritabaniniSifirlaAsync();
             _sonSinif = GetType();
@@ -57,8 +67,38 @@ public abstract class E2ETest : IAsyncLifetime
         else if (Hesap is not null)
             options.StorageState = await OturumAsync(Hesap);
 
-        _context = await _app.Browser.NewContextAsync(options);
+        _context = await BaglamAcAsync(options);
         Page = await _context.NewPageAsync();
+    }
+
+    private async Task<IBrowserContext> BaglamAcAsync(BrowserNewContextOptions options)
+    {
+        var context = await _app.Browser.NewContextAsync(options);
+        if (TraceAcik)
+            await context.Tracing.StartAsync(new() { Screenshots = true, Snapshots = true, Sources = true });
+        return context;
+    }
+
+    private async Task BaglamKapatAsync(IBrowserContext context)
+    {
+        if (TraceAcik)
+        {
+            var klasor = Path.Combine(AppContext.BaseDirectory, "TestResults", "playwright-traces");
+            await context.Tracing.StopAsync(new() { Path = Path.Combine(klasor, $"{GetType().Name}-{Guid.NewGuid():N}.zip") });
+        }
+        await context.CloseAsync();
+    }
+
+    // Ayrı çerezli ikinci bir tarayıcı oturumu (ödevdeki "iki ayrı oturum"). eposta null ise giriş yapılmamış.
+    protected async Task<IPage> YeniOturumAsync(string? eposta)
+    {
+        var options = BaglamAyarlari();
+        if (eposta is not null)
+            options.StorageState = await OturumAsync(eposta);
+
+        var context = await BaglamAcAsync(options);
+        _digerBaglamlar.Add(context);
+        return await context.NewPageAsync();
     }
 
     private async Task<string> YeniUyeOturumuAsync()
@@ -108,7 +148,12 @@ public abstract class E2ETest : IAsyncLifetime
         await Expect(page.Locator(".nav-user")).ToBeVisibleAsync();
     }
 
-    public Task DisposeAsync() => _context.CloseAsync();
+    public async Task DisposeAsync()
+    {
+        foreach (var context in _digerBaglamlar)
+            await BaglamKapatAsync(context);
+        await BaglamKapatAsync(_context);
+    }
 
     protected static DateTime Bugun => DateTime.Today;
 
@@ -117,24 +162,28 @@ public abstract class E2ETest : IAsyncLifetime
     protected static string Kod(int sira) => $"LIB-{Bugun.Year}-{sira}";
 
     // Sayfaya gider ve Blazor'un açılıp verinin yüklenmesini bekler.
-    protected async Task GitAsync(string adres)
+    protected Task GitAsync(string adres) => GitAsync(Page, adres);
+
+    protected static async Task GitAsync(IPage page, string adres)
     {
-        await Page.GotoAsync(adres);
-        await YuklenmesiniBekleAsync();
+        await page.GotoAsync(adres);
+        await YuklenmesiniBekleAsync(page);
     }
 
-    protected async Task YenileAsync()
+    protected Task YenileAsync() => YenileAsync(Page);
+
+    protected static async Task YenileAsync(IPage page)
     {
-        await Page.ReloadAsync();
-        await YuklenmesiniBekleAsync();
+        await page.ReloadAsync();
+        await YuklenmesiniBekleAsync(page);
     }
 
-    private async Task YuklenmesiniBekleAsync()
+    private static async Task YuklenmesiniBekleAsync(IPage page)
     {
         // Ön render kapalı olduğu için sayfa iskeleti (.page) ancak sunucuyla bağlantı kurulup
         // ilk çizim yapıldığında görünür; görününce sayfa etkileşime hazırdır.
-        await Expect(Page.Locator(".page")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".loading")).ToHaveCountAsync(0); // sayfaların "Yükleniyor..." yazısı
+        await Expect(page.Locator(".page")).ToBeVisibleAsync();
+        await Expect(page.Locator(".loading")).ToHaveCountAsync(0); // sayfaların "Yükleniyor..." yazısı
     }
 
     // localStorage'ı değiştiren bir JavaScript çalıştırır ve sayfayı yeniler (uygulama veriyi açılışta okuyor).
