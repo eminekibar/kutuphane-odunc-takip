@@ -6,11 +6,11 @@
     </div>
     <div class="filter">
         <label for="book-category">Kategori</label>
-        <select id="book-category" class="form-select" @bind="selectedCategory">
+        <select id="book-category" class="form-select" @bind="selectedCategoryId">
             <option value="">Tüm kategoriler</option>
             @foreach (var category in Categories)
             {
-                <option value="@category">@category</option>
+                <option value="@category.Id">@category.Name</option>
             }
         </select>
     </div>
@@ -51,10 +51,14 @@ else
 
 @code {
     [Parameter, EditorRequired]
-    public List<Book> Books { get; set; } = new();
+    public IReadOnlyList<BookView> Books { get; set; } = Array.Empty<BookView>();
+
+    // Kategoriler veritabanından gelir (ada göre sıralı); henüz kitabı olmayan kategori de listede görünür.
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Category> Categories { get; set; } = Array.Empty<Category>();
 
     [Parameter]
-    public EventCallback<Book> OnBookSelected { get; set; }
+    public EventCallback<BookView> OnBookSelected { get; set; }
 
     private const string SortTitle = "title";
     private const string SortTitleDesc = "title-desc";
@@ -66,16 +70,14 @@ else
     private const string SortAvailableAsc = "available-asc";
 
     private string searchText = "";
-    private string selectedCategory = "";
+    // null: "Tüm kategoriler".
+    private int? selectedCategoryId;
     private string sortOrder = SortTitle;
     private bool availableOnly;
 
-    private IEnumerable<string> Categories =>
-        Books.Select(b => b.Category.Name).Distinct().OrderBy(c => c);
-
     // Önce süzülür (arama, kategori, onay kutusu), sonra sıralanır.
     // Eşitlikte kitaplar kendi aralarında ada göre dizilir; sıra her seferinde aynı olur.
-    private List<Book> FilteredBooks
+    private List<BookView> FilteredBooks
     {
         get
         {
@@ -97,12 +99,12 @@ else
         }
     }
 
-    private bool Matches(Book book)
+    private bool Matches(BookView book)
     {
         if (availableOnly && book.AvailableCopies == 0)
             return false;
 
-        if (selectedCategory != "" && book.Category.Name != selectedCategory)
+        if (selectedCategoryId is { } categoryId && book.CategoryId != categoryId)
             return false;
 
         var term = Normalize(searchText.Trim());

@@ -1,6 +1,6 @@
 using Bunit;
-using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Components.Pages;
+using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Services;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.AspNetCore.Components;
@@ -11,44 +11,37 @@ namespace KutuphaneOdunc.Tests.Pages;
 
 public class BooksPageTests : BunitContext
 {
-    private static List<Book> OrnekKitaplar() => new()
-    {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), TotalCopies = 5, AvailableCopies = 3 },
-        new() { Id = "B002", Title = "Araştırma Yöntemlerine Giriş", Author = "Murat Demir", CategoryId = Kategori("Bilim").Id, Category = Kategori("Bilim"), TotalCopies = 2, AvailableCopies = 0 }
-    };
-
-    // Sayfanın kullandığı LibraryState'i gerçek servisler yerine sahte servislerle kurar.
-    private void ServisleriKaydet(IBookService bookService)
-    {
-        Services.AddSingleton(bookService);
-        Services.AddSingleton<ILocalStorageService>(new FakeLocalStorage());
-        Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 10)));
-        Services.AddScoped<LibraryState>();
-    }
+    private static BookView[] OrnekKitaplar() =>
+    [
+        KitapGorunumu("B001", "Yazılım Tasarımına Giriş", "Ayşe Yılmaz", "Bilgisayar Bilimleri", toplam: 5, mevcut: 3),
+        KitapGorunumu("B002", "Araştırma Yöntemlerine Giriş", "Murat Demir", "Bilim", toplam: 2, mevcut: 0)
+    ];
 
     [Fact]
-    public void Sayfa_acilinca_kitaplar_listelenmeli()
+    public void Sayfa_acilinca_kitaplar_ve_kategoriler_listelenmeli()
     {
-        ServisleriKaydet(new FakeBookService(OrnekKitaplar()));
+        Services.AddSingleton<ICatalogService>(new FakeCatalogService(OrnekKitaplar()));
 
         var cut = Render<Books>();
 
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".book-card").Count));
         Assert.Empty(cut.FindAll(".loading"));
+        var kategoriler = cut.FindAll("#book-category option").Select(o => o.TextContent).ToList();
+        Assert.Equal(new[] { "Tüm kategoriler", "Bilgisayar Bilimleri", "Bilim" }, kategoriler);
     }
 
     [Fact]
     public void Kitaplar_yuklenirken_yukleniyor_yazmali()
     {
-        var bekleyen = new BekleyenBookService();
-        ServisleriKaydet(bekleyen);
+        var bekleyen = new BekleyenCatalogService();
+        Services.AddSingleton<ICatalogService>(bekleyen);
 
         var cut = Render<Books>();
 
         Assert.Equal("Yükleniyor...", cut.Find(".loading").TextContent);
         Assert.Empty(cut.FindAll(".book-card"));
 
-        bekleyen.Tamamla(OrnekKitaplar());
+        cut.InvokeAsync(() => bekleyen.Tamamla(OrnekKitaplar()));
 
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".book-card").Count));
     }
@@ -56,7 +49,7 @@ public class BooksPageTests : BunitContext
     [Fact]
     public void Kitaplar_okunamazsa_hata_mesaji_gorunmeli()
     {
-        ServisleriKaydet(new HataVerenBookService());
+        Services.AddSingleton<ICatalogService>(new HataVerenCatalogService());
 
         var cut = Render<Books>();
 
@@ -68,7 +61,7 @@ public class BooksPageTests : BunitContext
     [Fact]
     public void Kitap_secilince_detay_sayfasina_gidilmeli()
     {
-        ServisleriKaydet(new FakeBookService(OrnekKitaplar()));
+        Services.AddSingleton<ICatalogService>(new FakeCatalogService(OrnekKitaplar()));
         var navigation = Services.GetRequiredService<NavigationManager>();
 
         var cut = Render<Books>();
@@ -81,19 +74,29 @@ public class BooksPageTests : BunitContext
     }
 
     // Sonucu test istediğinde veren servis: "Yükleniyor..." durumunu yakalamak için.
-    private sealed class BekleyenBookService : IBookService
+    private sealed class BekleyenCatalogService : ICatalogService
     {
-        private readonly TaskCompletionSource<List<Book>> _sonuc = new();
+        private readonly TaskCompletionSource<IReadOnlyList<BookView>> _sonuc = new();
+        private FakeCatalogService _gercek = new();
 
-        public Task<List<Book>> GetBooksAsync() => _sonuc.Task;
+        public Task<IReadOnlyList<BookView>> GetBooksAsync() => _sonuc.Task;
+        public Task<BookView?> GetBookAsync(string id) => _gercek.GetBookAsync(id);
+        public Task<IReadOnlyList<Category>> GetCategoriesAsync() => _gercek.GetCategoriesAsync();
 
-        public void Tamamla(List<Book> kitaplar) => _sonuc.SetResult(kitaplar);
+        public void Tamamla(BookView[] kitaplar)
+        {
+            _gercek = new FakeCatalogService(kitaplar);
+            _sonuc.SetResult(kitaplar);
+        }
     }
 
-    // books.json okunamamış gibi hata fırlatan servis.
-    private sealed class HataVerenBookService : IBookService
+    // Veritabanına ulaşılamamış gibi hata fırlatan servis.
+    private sealed class HataVerenCatalogService : ICatalogService
     {
-        public Task<List<Book>> GetBooksAsync() =>
-            Task.FromException<List<Book>>(new HttpRequestException("books.json okunamadı"));
+        private static Task<T> Hata<T>() => Task.FromException<T>(new InvalidOperationException("Veritabanına ulaşılamadı."));
+
+        public Task<IReadOnlyList<BookView>> GetBooksAsync() => Hata<IReadOnlyList<BookView>>();
+        public Task<BookView?> GetBookAsync(string id) => Hata<BookView?>();
+        public Task<IReadOnlyList<Category>> GetCategoriesAsync() => Hata<IReadOnlyList<Category>>();
     }
 }

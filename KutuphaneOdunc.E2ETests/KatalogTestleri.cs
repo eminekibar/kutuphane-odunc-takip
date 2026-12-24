@@ -25,7 +25,7 @@ public class KatalogTestleri : E2ETest
 
         await Expect(kart.Locator(".author")).ToHaveTextAsync("Ayşe Yılmaz");
         await Expect(kart.Locator(".category")).ToHaveTextAsync("Bilgisayar Bilimleri");
-        await Expect(kart.Locator(".stock")).ToContainTextAsync("Mevcut kopya: 3");
+        await Expect(kart.Locator(".stock")).ToContainTextAsync("Mevcut kopya: 5");
         await Expect(kart.Locator("img")).ToHaveAttributeAsync("src", "images/B001.svg");
 
         // Görselin gerçekten yüklendiğini kontrol et (dosya yoksa genişlik 0 olur).
@@ -33,14 +33,23 @@ public class KatalogTestleri : E2ETest
         Assert.True(genislik > 0);
     }
 
+    // Örnek veride kopyası bitmiş kitap yok; tek kopyalı B005 önce başka bir üyeye ödünç veriliyor.
     [Fact]
-    public async Task K1_stokta_olmayan_kitapta_etiket_gorunmeli()
+    public async Task K1_stokta_olmayan_kitapta_etiket_gorunmeli_ve_filtrede_gizlenmeli()
     {
+        await YeniUyeOlAsync();
+        await OduncAlAsync("B005");
+        await GirisYapAsync(Page, UyeEposta);
+
         await GitAsync("/books");
-        var kart = KitapKarti("Araştırma Yöntemlerine Giriş");
+        var kart = KitapKarti("Ağ Güvenliğinin Temelleri");
 
         await Expect(kart.Locator(".stock")).ToContainTextAsync("Mevcut kopya: 0");
         await Expect(kart.Locator(".out-of-stock")).ToHaveTextAsync("Stokta yok");
+
+        await Page.Locator("#book-available-only").CheckAsync();
+        await Expect(Page.Locator(".book-card")).ToHaveCountAsync(17);
+        await Expect(kart).ToHaveCountAsync(0);
     }
 
     [Theory]
@@ -79,7 +88,7 @@ public class KatalogTestleri : E2ETest
     }
 
     [Fact]
-    public async Task Siralama_ve_sadece_odunc_alinabilir_olanlar_calismali()
+    public async Task Siralama_calismali()
     {
         await GitAsync("/books");
         var kartlar = Page.Locator(".book-card .title");
@@ -94,12 +103,6 @@ public class KatalogTestleri : E2ETest
         await Page.Locator("#book-sort").SelectOptionAsync("year");
         await Expect(kartlar.First).ToHaveTextAsync("Web Uygulamalarında Bileşen Mimarisi");   // 2024
         await Expect(kartlar.Last).ToHaveTextAsync("Sessiz Kasaba");                           // 2016
-
-        // 18 kitaptan 3'ünün mevcut kopyası 0.
-        await Page.Locator("#book-available-only").CheckAsync();
-        await Expect(Page.Locator(".book-card")).ToHaveCountAsync(15);
-        await Expect(Page.Locator(".result-count")).ToHaveTextAsync("15 kitap listeleniyor");
-        await Expect(kartlar.Last).ToHaveTextAsync("Rüzgârın Getirdiği Mektuplar");          // 2017
     }
 
     [Fact]

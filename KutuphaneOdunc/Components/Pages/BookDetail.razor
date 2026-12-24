@@ -1,6 +1,7 @@
 @page "/books/{Id}"
-@inject LibraryState Library
-@inject ProfileService Profiles
+@inject ICatalogService Catalog
+@inject ILoanService Loans
+@inject ICurrentUser CurrentUser
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -27,7 +28,8 @@ else if (book is null)
 }
 else
 {
-    <BookDetails @ref="details" Book="book" HasActiveLoan="Library.HasActiveLoan(book.Id)" OnBorrowClick="OpenForm" />
+    <BookDetails @ref="details" Book="book" Availability="availability" ActiveLoanCode="@activeLoanCode"
+                 OnBorrowClick="OpenForm" />
 
     @if (result is not null)
     {
@@ -53,18 +55,12 @@ else
         </div>
     }
 
-    @if (showForm)
+    @if (showForm && availability == BorrowAvailability.Available)
     {
-        @if (Profiles.Profile is null)
-        {
-            <p class="profile-hint">
-                Bilgilerinizin otomatik dolması için <a href="profile">profil oluşturabilirsiniz</a>.
-            </p>
-        }
-        <BorrowForm Initial="ProfileAsForm" OnSubmit="BorrowAsync" OnCancel="CloseForm" />
+        <BorrowForm FullName="@fullName" Email="@email" OnSubmit="BorrowAsync" OnCancel="CloseForm" />
     }
 
-    <SimilarBooks Current="book" Books="Library.Books" OnSelect="OpenBook" />
+    <SimilarBooks Current="book" Books="allBooks" OnSelect="OpenBook" />
 }
 
 @code {
@@ -73,7 +69,12 @@ else
 
     private bool loaded;
     private string? errorMessage;
-    private Book? book;
+    private BookView? book;
+    private IReadOnlyList<BookView> allBooks = Array.Empty<BookView>();
+    private BorrowAvailability availability;
+    private string? activeLoanCode;
+    private string fullName = "";
+    private string email = "";
     private bool showForm;
     private OperationResult? result;
 
@@ -82,17 +83,21 @@ else
         : loaded ? "Kitap bulunamadı"
         : "Kitap";
 
-    // Profil varsa ödünç formu bu bilgilerle dolu açılır (#41).
-    private BorrowFormModel? ProfileAsForm => Profiles.Profile is { } p
-        ? new BorrowFormModel { FullName = p.FullName, Email = p.Email }
-        : null;
-
-    protected override async Task OnInitializedAsync()
+    // Adres başka bir kitaba değiştiğinde (benzer kitaplar, #48) sayfa yeniden oluşturulmaz,
+    // sadece Id değişir; kitap, form ve sonuç burada yeni Id'ye göre yüklenir.
+    protected override async Task OnParametersSetAsync()
     {
+        // İlk açılışta değil, sadece sayfa açıkken başka bir kitaba geçildiğinde.
+        if (shownId is not null && !string.Equals(shownId, Id, StringComparison.OrdinalIgnoreCase))
+            moveToTop = true;
+        shownId = Id;
+
+        showForm = false;
+        result = null;
+
         try
         {
-            await Library.InitializeAsync();
-            await Profiles.InitializeAsync();
+            await LoadAsync();
             loaded = true;
         }
         catch (Exception)
@@ -101,20 +106,39 @@ else
         }
     }
 
-    // OnInitializedAsync bittikten sonra, ve adres başka bir kitaba değiştiğinde (sayfa yeniden oluşturulmadan) çalışır.
-    protected override void OnParametersSet()
+    // Kitap, kopya sayısı ve butonun durumu. Ödünç almadan sonra da çağrılır; sayı veritabanından yeniden okunur.
+    private async Task LoadAsync()
     {
-        if (!loaded)
+        // Kimlikler büyük harfle saklanıyor; "/books/b001" adresi de çalışsın.
+        book = await Catalog.GetBookAsync(Id.Trim().ToUpperInvariant());
+        if (book is null)
             return;
 
-        // İlk açılışta değil, sadece sayfa açıkken başka bir kitaba geçildiğinde.
-        if (shownId is not null && !string.Equals(shownId, Id, StringComparison.OrdinalIgnoreCase))
-            moveToTop = true;
-        shownId = Id;
+        allBooks = await Catalog.GetBooksAsync();
+        activeLoanCode = null;
 
-        book = Library.Books.FirstOrDefault(b => string.Equals(b.Id, Id, StringComparison.OrdinalIgnoreCase));
-        showForm = false;
-        result = null;
+        if (await CurrentUser.GetUserIdAsync() is null)
+        {
+            availability = BorrowAvailability.SignInRequired;
+            return;
+        }
+
+        if (await CurrentUser.IsInRoleAsync(Roles.Staff))
+        {
+            availability = BorrowAvailability.StaffAccount;
+            return;
+        }
+
+        // Servis sadece oturumdaki üyenin kayıtlarını döndürür. Açık kayıt varsa koduyla birlikte kayda link verilir.
+        var myLoans = await Loans.GetMyLoansAsync();
+        activeLoanCode = myLoans.FirstOrDefault(l => l.BookId == book.Id && l.ReturnedAt is null)?.Code;
+
+        availability = activeLoanCode is not null ? BorrowAvailability.AlreadyBorrowed
+            : book.AvailableCopies == 0 ? BorrowAvailability.NoCopies
+            : BorrowAvailability.Available;
+
+        fullName = await CurrentUser.GetFullNameAsync() ?? "";
+        email = await CurrentUser.GetEmailAsync() ?? "";
     }
 
     // Aynı sayfa bileşeni yeni kitapla tekrar kullanıldığında tarayıcı kaydırma konumunu korur ve
@@ -124,9 +148,7 @@ else
     private bool moveToTop;
     private BookDetails? details;
 
-    // Benzer kitaba tıklanınca adres değişir; Blazor sayfayı yeniden oluşturmaz, sadece Id parametresini
-    // değiştirir. Kitap, form ve sonuç OnParametersSet'te yeni Id'ye göre sıfırlanır (#15).
-    private void OpenBook(Book selected)
+    private void OpenBook(BookView selected)
     {
         Navigation.NavigateTo($"books/{selected.Id}");
     }
@@ -142,12 +164,16 @@ else
         showForm = false;
     }
 
+    // Butonun pasif olması sadece kolaylık; asıl kontroller (rol, açık kayıt, son kopya) BorrowAsync içinde.
     private async Task BorrowAsync(BorrowFormModel form)
     {
-        result = await Library.BorrowAsync(book!.Id, form);
+        result = await Loans.BorrowAsync(book!.Id, form);
         Toasts.Show(result);
         showForm = false;
         focusResult = true;
+
+        // Başarısız olduysa da yeniden yüklenir: kopya bu arada başka bir üye tarafından alınmış olabilir.
+        await LoadAsync();
     }
 
     // Form kapanınca odaklanan eleman ekrandan kalkıyor ve odak sayfanın başına düşüyordu.

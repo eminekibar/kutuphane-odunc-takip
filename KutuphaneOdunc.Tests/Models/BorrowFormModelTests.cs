@@ -20,7 +20,7 @@ public class BorrowFormModelTests
     [Fact]
     public void Gecerli_form_hatasiz_olmali()
     {
-        var model = new BorrowFormModel { FullName = "Ayşe Yılmaz", Email = "ayse@ornek.com" };
+        var model = new BorrowFormModel { FullName = "Ayşe Yılmaz", Email = "ayse@ornek.com", AcceptTerms = true };
 
         Assert.Empty(Validate(model));
     }
@@ -62,7 +62,7 @@ public class BorrowFormModelTests
     [InlineData(60)]
     public void Sinir_uzunluktaki_ad_soyad_kabul_edilmeli(int length)
     {
-        var model = new BorrowFormModel { FullName = new string('a', length), Email = "ayse@ornek.com" };
+        var model = new BorrowFormModel { FullName = new string('a', length), Email = "ayse@ornek.com", AcceptTerms = true };
 
         Assert.Empty(Validate(model));
     }
@@ -88,5 +88,17 @@ public class BorrowFormModelTests
         var errors = ErrorsFor(Validate(model), nameof(BorrowFormModel.Email));
 
         Assert.Contains("Geçerli bir e-posta adresi girin.", errors);
+    }
+
+    // #83: teslim süresi onayı
+
+    [Fact]
+    public void Onay_kutusu_isaretlenmemisse_kabul_edilmemeli()
+    {
+        var model = new BorrowFormModel { FullName = "Ayşe Yılmaz", Email = "ayse@ornek.com", AcceptTerms = false };
+
+        var errors = ErrorsFor(Validate(model), nameof(BorrowFormModel.AcceptTerms));
+
+        Assert.Equal(new[] { "Devam etmek için onay kutusunu işaretleyin." }, errors);
     }
 }

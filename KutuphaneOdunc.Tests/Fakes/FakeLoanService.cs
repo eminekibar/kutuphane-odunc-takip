@@ -33,8 +33,14 @@ public class FakeLoanService : ILoanService
         return Task.FromResult(OperationResult.Ok("Süre 7 gün uzatıldı."));
     }
 
-    public Task<OperationResult> BorrowAsync(string bookId, BorrowFormModel form) => throw new NotSupportedException();
-    public Task<bool> HasOpenLoanAsync(string bookId) => throw new NotSupportedException();
+    // Verilirse ödünç isteği buna yönlendirilir (kitap detay sayfası testleri kopya sayısını kendisi düşürür).
+    public Func<string, BorrowFormModel, OperationResult>? Odunc { get; set; }
+
+    public Task<OperationResult> BorrowAsync(string bookId, BorrowFormModel form) =>
+        Odunc is null ? throw new NotSupportedException() : Task.FromResult(Odunc(bookId, form));
+
+    public Task<bool> HasOpenLoanAsync(string bookId) =>
+        Task.FromResult(Kayitlar.Any(l => l.BookId == bookId && l.ReturnedAt is null));
     public Task<OperationResult> ReturnAsync(string code) => throw new NotSupportedException();
     public Task<IReadOnlyList<LoanView>> GetAllLoansAsync(LoanState? state = null, string? search = null) => throw new NotSupportedException();
     public Task<IReadOnlyList<LoanView>> GetOverdueLoansAsync() => throw new NotSupportedException();

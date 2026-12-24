@@ -75,10 +75,10 @@ public class ErisilebilirlikTestleri : E2ETest
         // Hata mesajları ve başarı kutusu da renk ve etiket açısından taransın.
         await FormuAcAsync("B001");
         await FormuGonderAsync();
-        await Expect(Page.Locator(".validation-message")).ToHaveCountAsync(2);
+        await Expect(Page.Locator(".validation-message")).ToHaveCountAsync(1);
         await TaraAsync();
 
-        await FormuDoldurAsync(Ad, Eposta);
+        await FormuOnaylaAsync();
         await FormuGonderAsync();
         await Expect(Page.Locator(".result")).ToBeVisibleAsync();
         await TaraAsync();
@@ -129,7 +129,7 @@ public class ErisilebilirlikTestleri : E2ETest
     [Fact]
     public async Task Bildirim_gorunurken_WCAG_ihlali_icermemeli()
     {
-        await OduncAlAsync("B001");
+        await OduncAlAsync("B004");
         await Expect(Page.Locator(".toast-item")).ToBeVisibleAsync();
 
         await TaraAsync();

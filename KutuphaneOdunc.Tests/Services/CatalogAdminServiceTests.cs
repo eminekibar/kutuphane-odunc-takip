@@ -155,7 +155,7 @@ public class CatalogAdminServiceTests : IAsyncLifetime
         var kitap = (await new CatalogService(db.Factory).GetBookAsync("B005"))!;
 
         var azaltma = Task.Run(() => katalog.UpdateBookAsync("B005", Form(kitap, toplam: 0)));
-        var alma = Task.Run(() => odunc.BorrowAsync("B005", new BorrowFormModel { FullName = "Deniz Yılmaz", Email = "uye1@kutuphane.test" }));
+        var alma = Task.Run(() => odunc.BorrowAsync("B005", new BorrowFormModel { FullName = "Deniz Yılmaz", Email = "uye1@kutuphane.test", AcceptTerms = true }));
         await Task.WhenAll(azaltma, alma);
 
         Assert.True((await azaltma).Success ^ (await alma).Success);

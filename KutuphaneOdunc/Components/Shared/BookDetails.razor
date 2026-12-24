@@ -1,11 +1,11 @@
-﻿<section class="book-details" aria-labelledby="book-title">
+<section class="book-details" aria-labelledby="book-title">
     <img class="cover" src="@CoverSrc" alt="@($"{Book.Title} kitabının kapağı")" @onerror="ShowDefaultCover" />
 
     <div class="info">
         @* tabindex="-1": başlık Tab sırasına girmez ama koddan odaklanabilir (bkz. FocusTitleAsync). *@
         <h1 @ref="titleElement" id="book-title" class="title" tabindex="-1">@Book.Title</h1>
         <p class="author">@Book.Author</p>
-        <span class="category">@Book.Category.Name</span>
+        <span class="category">@Book.CategoryName</span>
 
         <dl class="facts">
             <dt>Yayınevi</dt>
@@ -19,13 +19,27 @@
         </dl>
 
         <div class="actions">
-            <button type="button" class="btn btn-primary borrow-button" disabled="@(DisabledReason is not null)"
-                    aria-describedby="@(DisabledReason is null ? null : "borrow-reason")" @onclick="OnBorrowClick">
-                Ödünç Al
-            </button>
-            @if (DisabledReason is not null)
+            @if (Availability == BorrowAvailability.SignInRequired)
             {
-                <p id="borrow-reason" class="borrow-reason">@DisabledReason</p>
+                @* Giriş yapılmamışsa pasif buton yerine giriş sayfasına link; girişten sonra bu kitaba dönülür. *@
+                <a class="btn btn-primary sign-in-link" href="@SignInHref">Ödünç almak için giriş yapın</a>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary borrow-button" disabled="@(DisabledReason is not null)"
+                        aria-describedby="@(DisabledReason is null ? null : "borrow-reason")" @onclick="OnBorrowClick">
+                    Ödünç Al
+                </button>
+                @if (DisabledReason is not null)
+                {
+                    <p id="borrow-reason" class="borrow-reason">
+                        @DisabledReason
+                        @if (Availability == BorrowAvailability.AlreadyBorrowed && ActiveLoanCode is not null)
+                        {
+                            <a href="@($"my-loans/{ActiveLoanCode}")">Kaydı görüntüle</a>
+                        }
+                    </p>
+                }
             }
         </div>
     </div>
@@ -41,10 +55,15 @@
     private const string DefaultCover = "images/default.svg";
 
     [Parameter, EditorRequired]
-    public Book Book { get; set; } = default!;
+    public BookView Book { get; set; } = default!;
 
+    // Butonun durumuna sayfa karar verir (oturum, rol, açık kayıt, kopya). Bileşen sadece gösterir.
     [Parameter]
-    public bool HasActiveLoan { get; set; }
+    public BorrowAvailability Availability { get; set; }
+
+    // Üyenin bu kitap için açık kaydı varsa kodu; mesajın yanında kayda link verilir.
+    [Parameter]
+    public string? ActiveLoanCode { get; set; }
 
     [Parameter]
     public EventCallback OnBorrowClick { get; set; }
@@ -54,11 +73,16 @@
     private string CoverSrc =>
         coverFailed || string.IsNullOrWhiteSpace(Book.CoverUrl) ? DefaultCover : Book.CoverUrl;
 
-    // Buton pasifse sebebi, aktifse null. İkisi birden geçerliyse aktif kayıt mesajı daha açıklayıcı.
-    private string? DisabledReason =>
-        HasActiveLoan ? "Bu kitabı zaten ödünç aldınız."
-        : Book.AvailableCopies == 0 ? "Şu an ödünç alınabilir kopya yok."
-        : null;
+    private string SignInHref => $"Account/Login?ReturnUrl={Uri.EscapeDataString($"/books/{Book.Id}")}";
+
+    // Buton pasifse sebebi, aktifse null.
+    private string? DisabledReason => Availability switch
+    {
+        BorrowAvailability.StaffAccount => "Görevli hesabıyla ödünç alınamaz.",
+        BorrowAvailability.AlreadyBorrowed => "Bu kitabı zaten ödünç aldınız.",
+        BorrowAvailability.NoCopies => "Şu anda ödünç alınabilir kopya yok.",
+        _ => null
+    };
 
     private void ShowDefaultCover()
     {

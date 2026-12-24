@@ -78,7 +78,6 @@ public class KlavyeTestleri : E2ETest
     public async Task Kitap_klavyeyle_profilden_dolu_formla_odunc_alinmali()
     {
         await GitAsync("/books");
-        await ProfilHazirlaAsync();
 
         await TabIleGitAsync(KitapKarti("Yazılım Tasarımına Giriş"));
         await Klavye.PressAsync("Enter");
@@ -87,9 +86,13 @@ public class KlavyeTestleri : E2ETest
         await TabIleGitAsync(Page.Locator(".borrow-button"));
         await Klavye.PressAsync("Enter");
 
-        // Form profilden dolu geliyor (#41); doğrudan gönderilebiliyor.
-        await TabIleGitAsync(Page.Locator("main form button[type=submit]"));
-        await Expect(Page.Locator("#borrow-fullname")).ToHaveValueAsync(Ad);
+        // Form oturumdaki üyenin bilgileriyle dolu geliyor (#83); onay kutusu Boşluk ile işaretleniyor.
+        await TabIleGitAsync(Page.Locator("#borrow-accept"));
+        await Expect(Page.Locator("#borrow-fullname")).ToHaveValueAsync("Deniz Yılmaz");
+        await Klavye.PressAsync("Space");
+        await Expect(Page.Locator("#borrow-accept")).ToBeCheckedAsync();
+        await Klavye.PressAsync("Tab");
+        await Expect(Page.Locator("main form button[type=submit]")).ToBeFocusedAsync();
         await Klavye.PressAsync("Enter");
 
         // Gönderince odak sonuca, bir Tab sonra "Ödünç kayıtlarıma git" linkine (#17).
@@ -121,6 +124,9 @@ public class KlavyeTestleri : E2ETest
     [Fact]
     public async Task Siralama_ve_stok_filtresi_klavyeyle_degistirilmeli()
     {
+        // Örnek veride kopyası bitmiş kitap yok; tek kopyalı B005 önce yeni bir üyeye ödünç veriliyor.
+        await YeniUyeOlAsync();
+        await OduncAlAsync("B005");
         await GitAsync("/books");
         var ilkKart = Page.Locator(".book-card .title").First;
         var oncekiIlk = await ilkKart.TextContentAsync();
@@ -144,15 +150,18 @@ public class KlavyeTestleri : E2ETest
     {
         await GitAsync("/books/B001");
 
-        await TabIleGitAsync(Page.Locator(".similar-books .book-card").First);
+        var benzer = Page.Locator(".similar-books .book-card").First;
+        var baslik = (await benzer.Locator(".title").TextContentAsync())!;
+        await TabIleGitAsync(benzer);
         await Klavye.PressAsync("Enter");
 
         // Sayfa değişmeden kitap değişiyor; odak yeni kitabın başlığına taşınıyor (#48).
-        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/books/B003$"));
-        await Expect(Page.Locator("h1")).ToHaveTextAsync("Veri Yapıları ve Algoritmalar");
+        await Expect(Page).Not.ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/books/B001$"));
+        await Expect(Page.Locator("h1")).ToHaveTextAsync(baslik);
         await Expect(Page.Locator("h1")).ToBeFocusedAsync();
+        // Başlıktan sonraki ilk durak kitabın işlem alanı: aktif buton ya da (uye1 bu kitabı zaten aldıysa) kayıt linki.
         await Klavye.PressAsync("Tab");
-        await Expect(Page.Locator(".borrow-button")).ToBeFocusedAsync();
+        await Expect(Page.Locator(".book-details .actions :focus")).ToHaveCountAsync(1);
     }
 
     [Fact]

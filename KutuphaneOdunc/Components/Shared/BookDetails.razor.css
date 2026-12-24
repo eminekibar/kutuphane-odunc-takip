@@ -102,3 +102,8 @@
         align-self: start;
     }
 }
+
+.borrow-reason a {
+    margin-left: 0.25rem;
+    color: var(--renk-ana);
+}

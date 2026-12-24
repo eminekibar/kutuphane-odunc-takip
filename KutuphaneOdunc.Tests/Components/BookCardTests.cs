@@ -7,18 +7,9 @@ namespace KutuphaneOdunc.Tests.Components;
 
 public class BookCardTests : BunitContext
 {
-    private static Book OrnekKitap(int mevcutKopya = 3, string? kapak = "images/B001.svg") => new()
-    {
-        Id = "B001",
-        Title = "Yazılım Tasarımına Giriş",
-        Author = "Ayşe Yılmaz",
-        CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"),
-        Publisher = "Örnek Yayınları",
-        PublicationYear = 2022,
-        CoverUrl = kapak,
-        TotalCopies = 5,
-        AvailableCopies = mevcutKopya
-    };
+    private static BookView OrnekKitap(int mevcutKopya = 3, string? kapak = "images/B001.svg") =>
+        KitapGorunumu("B001", "Yazılım Tasarımına Giriş", "Ayşe Yılmaz", "Bilgisayar Bilimleri",
+            toplam: 5, mevcut: mevcutKopya, yil: 2022, kapak: kapak);
 
     [Fact]
     public void Kart_kitabin_bilgilerini_gostermeli()
@@ -55,10 +46,10 @@ public class BookCardTests : BunitContext
     public void Karta_tiklayinca_OnSelect_kitapla_cagrilmali()
     {
         var kitap = OrnekKitap();
-        Book? secilen = null;
+        BookView? secilen = null;
         var cut = Render<BookCard>(p => p
             .Add(x => x.Book, kitap)
-            .Add(x => x.OnSelect, (Book b) => secilen = b));
+            .Add(x => x.OnSelect, (BookView b) => secilen = b));
 
         cut.Find("button").Click();
 

@@ -9,12 +9,15 @@ namespace KutuphaneOdunc.E2ETests;
 // Bütün uçtan uca testler için bir kez çalışır:
 // 1. Uygulamayı geçici bir klasöre publish eder.
 // 2. Publish çıktısını ayrı bir süreç olarak, boş bir portta ve boş bir veritabanıyla başlatır.
+//    Örnek veri yüklenince veritabanı dosyası şablon olarak saklanır. Her test sınıfı bu şablonun
+//    bir kopyasıyla başlar (VeritabaniniSifirlaAsync); sınıflar birbirinin kayıtlarını görmez.
 // 3. Playwright'ın Chromium tarayıcısını kurar ve başlatır.
 public sealed class AppFixture : IAsyncLifetime
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
 
     private Process? _app;
+    private int _port;
     private IPlaywright? _playwright;
     private string _publishDir = "";
     private readonly StringBuilder _appOutput = new();
@@ -31,6 +34,12 @@ public sealed class AppFixture : IAsyncLifetime
         var project = Path.Combine(root, "KutuphaneOdunc", "KutuphaneOdunc.csproj");
         await RunAsync("dotnet", $"publish \"{project}\" -c Release -o \"{_publishDir}\"", root);
 
+        _port = GetFreePort();
+        await StartAppAsync();
+
+        // İlk açılışta migration'lar uygulandı ve örnek veri yüklendi; uygulama kapatılıp dosya şablon olarak saklanır.
+        await StopAppAsync();
+        CopyDatabase(DatabasePath, TemplatePath);
         await StartAppAsync();
 
         // İlk çalıştırmada Chromium'u indirir (yaklaşık 150 MB), sonraki çalıştırmalarda hiçbir şey yapmaz.
@@ -55,19 +64,58 @@ public sealed class AppFixture : IAsyncLifetime
             await Browser.CloseAsync();
         _playwright?.Dispose();
 
-        if (_app is { HasExited: false })
-        {
-            _app.Kill(entireProcessTree: true);
-            await _app.WaitForExitAsync();
-        }
-        _app?.Dispose();
+        await StopAppAsync();
 
         try { Directory.Delete(_publishDir, recursive: true); } catch { /* geçici klasör, silinemezse sorun değil */ }
     }
 
+    private string DatabasePath => Path.Combine(_publishDir, "e2e.db");
+    private string TemplatePath => Path.Combine(_publishDir, "e2e-sablon.db");
+
+    // Uygulamayı durdurur, veritabanını örnek verinin yüklendiği haline döndürür ve aynı adreste yeniden başlatır.
+    // Oturum çerezleri geçerli kalır: kullanıcılar şablonda aynı kimlikle duruyor, adres de değişmiyor.
+    public async Task VeritabaniniSifirlaAsync()
+    {
+        await StopAppAsync();
+        CopyDatabase(TemplatePath, DatabasePath);
+        await StartAppAsync();
+    }
+
+    // Uygulamayı aynı veritabanıyla yeniden başlatır (kayıtların kalıcı olduğunu denemek için).
+    public async Task YenidenBaslatAsync()
+    {
+        await StopAppAsync();
+        await StartAppAsync();
+    }
+
+    private async Task StopAppAsync()
+    {
+        if (_app is null)
+            return;
+
+        if (!_app.HasExited)
+        {
+            _app.Kill(entireProcessTree: true);
+            await _app.WaitForExitAsync();
+        }
+        _app.Dispose();
+        _app = null;
+    }
+
+    // SQLite veritabanı ana dosya ve varsa -wal / -shm dosyalarından oluşur; hepsi birlikte kopyalanır.
+    private static void CopyDatabase(string from, string to)
+    {
+        foreach (var suffix in new[] { "", "-wal", "-shm" })
+        {
+            File.Delete(to + suffix);
+            if (File.Exists(from + suffix))
+                File.Copy(from + suffix, to + suffix);
+        }
+    }
+
     private async Task StartAppAsync()
     {
-        BaseUrl = $"http://127.0.0.1:{GetFreePort()}";
+        BaseUrl = $"http://127.0.0.1:{_port}";
 
         var info = new ProcessStartInfo("dotnet", "KutuphaneOdunc.dll")
         {
@@ -80,7 +128,7 @@ public sealed class AppFixture : IAsyncLifetime
         info.Environment["ASPNETCORE_URLS"] = BaseUrl;
         info.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
         // Her test çalıştırması kendi boş veritabanıyla başlar; geliştirme veritabanına dokunulmaz.
-        info.Environment["ConnectionStrings__DefaultConnection"] = $"Data Source={Path.Combine(_publishDir, "e2e.db")}";
+        info.Environment["ConnectionStrings__DefaultConnection"] = $"Data Source={DatabasePath}";
 
         _app = Process.Start(info) ?? throw new InvalidOperationException("Uygulama başlatılamadı.");
         _app.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (_appOutput) _appOutput.AppendLine(e.Data); };
