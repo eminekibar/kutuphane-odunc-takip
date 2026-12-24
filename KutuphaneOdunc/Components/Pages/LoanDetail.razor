@@ -1,0 +1,115 @@
+@page "/my-loans/{Code}"
+@attribute [Authorize]
+@inject ILoanService LoanService
+@inject ICatalogService Catalog
+@inject ICurrentUser CurrentUser
+@inject TimeProvider Time
+@inject ToastService Toasts
+
+<PageTitle>Ödünç Kaydı - Kütüphane Ödünç Takip</PageTitle>
+
+@if (isStaff)
+{
+    <a class="back-link" href="staff/loans">← Ödünç yönetimine dön</a>
+}
+else
+{
+    <a class="back-link" href="my-loans">← Ödünç kayıtlarıma dön</a>
+}
+
+<h1>Ödünç Kaydı</h1>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (access is null)
+{
+    <p class="loading" role="status">Yükleniyor...</p>
+}
+else if (access.Loan is null)
+{
+    <div class="no-loan">
+        <p role="alert">@(access.Status == LoanAccessStatus.Forbidden ? "Bu kayda erişim yetkiniz yok." : "Kayıt bulunamadı.")</p>
+    </div>
+}
+else
+{
+    @if (feedback is not null)
+    {
+        @* tabindex="-1": kutu Tab sırasına girmez ama koddan odaklanabilir. *@
+        <div @ref="feedbackBox" tabindex="-1"
+             class="alert @(feedback.Success ? "alert-success" : "alert-danger") feedback"
+             role="@(feedback.Success ? "status" : "alert")">
+            @feedback.Message
+        </div>
+    }
+
+    <div class="loan-detail">
+        <div class="book">
+            <img class="cover" src="@CoverSrc" alt="@($"{access.Loan.BookTitle} kitabının kapağı")" @onerror="ShowDefaultCover" />
+            <a class="book-link" href="books/@access.Loan.BookId">Kitap sayfasına git</a>
+        </div>
+        <LoanStatus Loan="access.Loan" Today="Today" StaffView="isStaff" OnExtend="ExtendAsync" />
+    </div>
+}
+
+@code {
+    private const string DefaultCover = "images/default.svg";
+
+    [Parameter]
+    public string Code { get; set; } = "";
+
+    // Yüklenene kadar null. Yetki yoksa Loan boş gelir; sayfanın gösterebileceği bir kayıt bilgisi olmaz.
+    private LoanAccess? access;
+    private string? coverUrl;
+    private bool coverFailed;
+    private bool isStaff;
+    private string? errorMessage;
+    private OperationResult? feedback;
+
+    private DateTime Today => Time.GetLocalNow().Date;
+
+    private string CoverSrc => coverFailed || string.IsNullOrWhiteSpace(coverUrl) ? DefaultCover : coverUrl;
+
+    private void ShowDefaultCover() => coverFailed = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            isStaff = await CurrentUser.IsInRoleAsync(Roles.Staff);
+
+            var result = await LoanService.GetLoanAsync(Code);
+            if (result.Loan is not null)
+                coverUrl = (await Catalog.GetBookAsync(result.Loan.BookId))?.CoverUrl;
+
+            access = result;
+        }
+        catch (Exception)
+        {
+            errorMessage = "Ödünç kaydı yüklenemedi. Sayfayı yenileyip tekrar deneyin.";
+        }
+    }
+
+    private async Task ExtendAsync(string code)
+    {
+        feedback = await LoanService.ExtendAsync(code);
+        Toasts.Show(feedback);
+        access = await LoanService.GetLoanAsync(code);
+        focusFeedback = true;
+    }
+
+    // Uzatma butonu pasif olunca odak kaybolmasın diye mesaja taşınır (/my-loans'taki gibi).
+    private ElementReference feedbackBox;
+    private bool focusFeedback;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusFeedback)
+        {
+            focusFeedback = false;
+            await feedbackBox.FocusAsync();
+        }
+    }
+}

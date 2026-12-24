@@ -8,16 +8,13 @@ public class CalendarFileBuilderTests
 {
     private static readonly DateTime Simdi = new(2026, 11, 10, 9, 30, 0, DateTimeKind.Utc);
 
-    private static Loan OrnekKayit(DateTime? teslim = null) => new()
-    {
-        Code = "LIB-2026-104",
-        BookId = "B001",
-        BorrowedAt = new DateTime(2026, 11, 10),
-        DueAt = teslim ?? new DateTime(2026, 11, 24)
-    };
+    private static LoanView OrnekKayit(string kitapAdi = "Yazılım Tasarımına Giriş", DateTime? teslim = null) => new(
+        "LIB-2026-104", "B001", kitapAdi, "Ayşe Yılmaz", "ayse@ornek.com",
+        BorrowedAt: new DateTime(2026, 11, 10), DueAt: teslim ?? new DateTime(2026, 11, 24),
+        IsExtended: false, ReturnedAt: null);
 
     private static string Uret(string kitapAdi = "Yazılım Tasarımına Giriş", DateTime? teslim = null) =>
-        CalendarFileBuilder.Build(OrnekKayit(teslim), kitapAdi, Simdi);
+        CalendarFileBuilder.Build(OrnekKayit(kitapAdi, teslim), Simdi);
 
     // Uzun satırlar bölünmüş olabilir; okurken devam satırları birleştirilir (standarttaki "unfold").
     private static List<string> Satirlar(string ics) =>

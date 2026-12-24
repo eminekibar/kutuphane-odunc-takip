@@ -1,190 +1,123 @@
+using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
 namespace KutuphaneOdunc.E2ETests;
 
-// K7–K10: ödünç kayıtları, süre uzatma ve iade
+// /my-loans ve /my-loans/{kod}: örnek verideki kayıtlarla (KutuphaneOdunc/Data/SeedData.cs).
+// 101 ve 102 uye1'in, 103 ve 104 uye2'nin. Veritabanı bütün testlerde ortak: 102'yi sadece buradaki
+// uzatma testi, 104'ü sadece KlavyeTestleri değiştiriyor.
 public class OduncKayitlariTestleri : E2ETest
 {
     public OduncKayitlariTestleri(AppFixture app) : base(app) { }
 
-    private const string Kitap1 = "Yazılım Tasarımına Giriş";   // B001, 5 kopya, 3 mevcut
-    private const string Kitap3 = "Veri Yapıları ve Algoritmalar"; // B003
-    private const string Kitap5 = "Ağ Güvenliğinin Temelleri";   // B005, tek kopya
+    private const string Kitap101 = "Veri Yapıları ve Algoritmalar";
+    private const string Kitap102 = "Rüzgârın Getirdiği Mektuplar";
+
+    private static ILocator TeslimTarihi(ILocator kart) => kart.Locator(".facts dd").Nth(2);
 
     [Fact]
-    public async Task Kayit_yokken_bos_mesaj_gorunmeli()
+    public async Task Uye_sadece_kendi_kayitlarini_gormeli()
     {
         await GitAsync("/my-loans");
 
-        await Expect(Page.Locator(".empty")).ToContainTextAsync("Henüz ödünç kaydınız yok.");
-    }
+        await Expect(KayitKarti(Kod(101)).Locator(".badge-state")).ToHaveTextAsync("Gecikmiş");
+        await Expect(KayitKarti(Kod(102)).Locator(".badge-state")).ToHaveTextAsync("Aktif");
+        await Expect(KayitKarti(Kod(103))).ToHaveCountAsync(0);
+        await Expect(KayitKarti(Kod(104))).ToHaveCountAsync(0);
 
-    [Fact]
-    public async Task Ozet_kutulari_kayit_durumlarini_saymali()
-    {
-        await OduncAlAsync("B001");
-        await OduncAlAsync("B005");
-
-        await GitAsync("/my-loans");
         var ozet = Page.Locator(".loan-summary");
-        await Expect(ozet.Locator(".active .count")).ToHaveTextAsync("2");
-        await Expect(ozet.Locator(".overdue .count")).ToHaveTextAsync("0");
-        await Expect(ozet.Locator(".returned .count")).ToHaveTextAsync("0");
-
-        await KayitKarti(Kitap5).Locator(".return-button").ClickAsync();
-
         await Expect(ozet.Locator(".active .count")).ToHaveTextAsync("1");
-        await Expect(ozet.Locator(".returned .count")).ToHaveTextAsync("1");
+        await Expect(ozet.Locator(".overdue .count")).ToHaveTextAsync("1");
+        await Expect(ozet.Locator(".returned .count")).ToHaveTextAsync("0");
     }
 
     [Fact]
-    public async Task K10_kayit_bilgileri_ve_aktif_etiketi_gorunmeli()
+    public async Task Gecikmis_kayit_uzatilamamali_ve_iade_butonu_olmamali()
     {
-        var kod = await OduncAlAsync("B001");
-
         await GitAsync("/my-loans");
-        var kart = KayitKarti(Kitap1);
+        var kart = KayitKarti(Kitap101);
 
-        await Expect(kart.Locator(".facts dd")).ToHaveTextAsync(new[]
-        {
-            kod, Tarih(Bugun), Tarih(Bugun.AddDays(14)), "14 gün"
-        });
-        await Expect(kart.Locator(".badge-state")).ToHaveTextAsync("Aktif");
+        await Expect(kart.Locator(".remaining")).ToHaveTextAsync("6 gün gecikti");
+        await Expect(kart.Locator(".extend-button")).ToBeDisabledAsync();
+        await Expect(kart.Locator(".extend-reason")).ToHaveTextAsync("Gecikmiş kayıt uzatılamaz.");
+        await Expect(kart.GetByRole(AriaRole.Button, new() { Name = "İade" })).ToHaveCountAsync(0);
     }
 
     [Fact]
-    public async Task K7_sure_bir_kez_7_gun_uzatilabilmeli()
+    public async Task Sure_bir_kez_7_gun_uzatilabilmeli_ve_yenileyince_kalmali()
     {
-        await OduncAlAsync("B001");
         await GitAsync("/my-loans");
-        var kart = KayitKarti(Kitap1);
+        var kart = KayitKarti(Kitap102);
+        await Expect(TeslimTarihi(kart)).ToHaveTextAsync(Tarih(Bugun.AddDays(9)));
 
         await kart.Locator(".extend-button").ClickAsync();
 
-        await Expect(kart.Locator(".remaining")).ToHaveTextAsync("21 gün");
+        await Expect(Page.Locator(".feedback")).ToContainTextAsync("7 gün uzatıldı");
+        await Expect(TeslimTarihi(kart)).ToHaveTextAsync(Tarih(Bugun.AddDays(16)));
+
+        await YenileAsync();
+        await Expect(TeslimTarihi(kart)).ToHaveTextAsync(Tarih(Bugun.AddDays(16)));
         await Expect(kart.Locator(".badge-extended")).ToHaveTextAsync("Uzatıldı");
         await Expect(kart.Locator(".extend-button")).ToBeDisabledAsync();
-        await Expect(Page.Locator(".feedback")).ToContainTextAsync("7 gün uzatıldı");
+    }
+
+    // Kabul senaryosu "Kayıt erişimi".
+    [Fact]
+    public async Task Baska_uye_kaydi_acamamali_ve_kayit_degismemeli()
+    {
+        await GitAsync($"/my-loans/{Kod(102)}");
+        var once = await TeslimTarihi(KayitKarti(Kitap102)).TextContentAsync();
+
+        await GirisYapAsync(Page, Uye2Eposta);
+        await GitAsync($"/my-loans/{Kod(102)}");
+
+        await Expect(Page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Bu kayda erişim yetkiniz yok.");
+        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(0);
+        await Expect(Page.Locator("body")).Not.ToContainTextAsync(Kitap102);
+
+        await GirisYapAsync(Page, UyeEposta);
+        await GitAsync($"/my-loans/{Kod(102)}");
+        await Expect(TeslimTarihi(KayitKarti(Kitap102))).ToHaveTextAsync(once!);
     }
 
     [Fact]
-    public async Task K7_K10_gecikmis_kayit_kirmizi_ve_uzatilamaz_olmali()
+    public async Task Karttaki_kitap_adi_kaydin_sayfasini_acmali()
     {
-        await OduncAlAsync("B003");
         await GitAsync("/my-loans");
-        await DepolamayiDegistirAsync("""
-            const loans = JSON.parse(localStorage.getItem('kutuphane.loans'));
-            const d = new Date(); d.setDate(d.getDate() - 3);
-            const pad = n => String(n).padStart(2, '0');
-            loans.find(l => l.BookId === 'B003').DueDate =
-              `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T00:00:00`;
-            localStorage.setItem('kutuphane.loans', JSON.stringify(loans));
-            """);
-        var kart = KayitKarti(Kitap3);
 
-        await Expect(kart.Locator(".badge-state")).ToHaveTextAsync("Gecikmiş");
-        await Expect(kart.Locator(".remaining")).ToHaveTextAsync("3 gün gecikti");
-        await Expect(kart.Locator(".extend-button")).ToBeDisabledAsync();
-        await Expect(kart.Locator(".return-button")).ToBeEnabledAsync();
+        await KayitKarti(Kitap101).Locator("h3 a").ClickAsync();
+
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex($"/my-loans/{Kod(101)}$"));
+        await Expect(Page.Locator("h1")).ToHaveTextAsync("Ödünç Kaydı");
+        await Expect(KayitKarti(Kitap101).Locator(".code")).ToHaveTextAsync(Kod(101));
     }
 
     [Fact]
-    public async Task K8_K9_iade_edilen_kayit_gecmise_inmeli_ve_islem_yapilamamali()
+    public async Task Olmayan_kayitta_bulunamadi_mesaji_gorunmeli()
     {
-        await OduncAlAsync("B005");
-        await GitAsync("/my-loans");
+        await GitAsync($"/my-loans/{Kod(999)}");
 
-        await KayitKarti(Kitap5).Locator(".return-button").ClickAsync();
-
-        var kart = Page.Locator(".loan-section.history .loan-status").Filter(new() { HasText = Kitap5 });
-        await Expect(kart.Locator(".badge-state")).ToHaveTextAsync("İade edildi");
-        await Expect(kart).ToContainTextAsync(Tarih(Bugun));
-        await Expect(kart.Locator(".extend-button")).ToBeDisabledAsync();
-        await Expect(kart.Locator(".return-button")).ToBeDisabledAsync();
+        await Expect(Page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Kayıt bulunamadı.");
     }
 
     [Fact]
-    public async Task K8_K4_iadeden_sonra_kopya_artmali_ve_kitap_tekrar_alinabilmeli()
+    public async Task Takvime_ekle_teslim_gunuyle_dosya_indirmeli()
     {
-        await OduncAlAsync("B005");
         await GitAsync("/my-loans");
-        await KayitKarti(Kitap5).Locator(".return-button").ClickAsync();
-        await Expect(Page.Locator(".loan-section.history")).ToBeVisibleAsync();
 
-        await GitAsync("/books/B005");
-        await Expect(Page.Locator(".available")).ToHaveTextAsync("1");
-        await Expect(Page.Locator(".borrow-button")).ToBeEnabledAsync();
+        var indirme = await Page.RunAndWaitForDownloadAsync(() =>
+            KayitKarti(Kitap101).Locator(".calendar-button").ClickAsync());
 
-        Assert.Equal(Kod(102), await OduncAlAsync("B005"));
-    }
-
-    [Fact]
-    public async Task Kayitta_odunc_alan_kisi_gorunmeli_ve_profil_e_postasiyla_suzulebilmeli()
-    {
-        await OduncAlAsync("B001");
-        await OduncAlAsync("B003", "Mehmet Demir", "mehmet@ornek.com");
-
-        await GitAsync("/my-loans");
-        await Expect(KayitKarti(Kitap1).Locator(".borrower")).ToHaveTextAsync("Ödünç alan: Ayşe Yılmaz (ayse@ornek.com)");
-        await Expect(KayitKarti(Kitap3).Locator(".borrower")).ToHaveTextAsync("Ödünç alan: Mehmet Demir (mehmet@ornek.com)");
-        await Expect(Page.Locator(".filter")).ToHaveCountAsync(0);
-
-        await DepolamayiDegistirAsync("""
-            localStorage.setItem('kutuphane.profile', JSON.stringify({ FullName: 'Ayşe Yılmaz', Email: 'AYSE@ornek.com' }));
-            """);
-
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(2);
-        await Page.Locator(".filter-mine").ClickAsync();
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(1);
-        await Expect(KayitKarti(Kitap1)).ToBeVisibleAsync();
-
-        await Page.Locator(".filter-all").ClickAsync();
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(2);
-    }
-
-    [Fact]
-    public async Task Teslimine_2_gun_kalan_kayitta_yaklasiyor_etiketi_gorunmeli()
-    {
-        await OduncAlAsync("B001");
-        await DepolamayiDegistirAsync("""
-            const loans = JSON.parse(localStorage.getItem('kutuphane.loans'));
-            const d = new Date(); d.setDate(d.getDate() + 2);
-            const pad = n => String(n).padStart(2, '0');
-            loans[0].DueDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T00:00:00`;
-            localStorage.setItem('kutuphane.loans', JSON.stringify(loans));
-            """);
-
-        await GitAsync("/my-loans");
-        var kart = KayitKarti(Kitap1);
-
-        await Expect(kart.Locator(".badge-state")).ToHaveTextAsync("Aktif");
-        await Expect(kart.Locator(".badge-due-soon")).ToHaveTextAsync("Teslimi yaklaşıyor");
-        await Expect(kart.Locator(".remaining")).ToHaveTextAsync("2 gün kaldı");
-    }
-
-    [Fact]
-    public async Task K8_iade_toplam_kopyayi_asmamali()
-    {
-        await OduncAlAsync("B001");
-        await DepolamayiDegistirAsync("""
-            const a = JSON.parse(localStorage.getItem('kutuphane.availability'));
-            a.B001 = 5;
-            localStorage.setItem('kutuphane.availability', JSON.stringify(a));
-            """);
-
-        await GitAsync("/my-loans");
-        await KayitKarti(Kitap1).Locator(".return-button").ClickAsync();
-        await Expect(Page.Locator(".loan-section.history")).ToBeVisibleAsync();
-
-        await GitAsync("/books/B001");
-        await Expect(Page.Locator(".available")).ToHaveTextAsync("5");
+        Assert.Equal($"{Kod(101)}.ics", indirme.SuggestedFilename);
+        var icerik = await File.ReadAllTextAsync((await indirme.PathAsync())!);
+        Assert.Contains($"SUMMARY:Kitap iadesi: {Kitap101}", icerik);
+        Assert.Contains($"DTSTART;VALUE=DATE:{Bugun.AddDays(-6):yyyyMMdd}", icerik);
     }
 
     // #69: özet kutuları telefonda 2+1 diziliyordu.
     [Fact]
     public async Task Telefonda_uc_ozet_kutusu_ayni_satirda_olmali()
     {
-        await OduncAlAsync("B001");
         await Page.SetViewportSizeAsync(390, 844);
         await GitAsync("/my-loans");
 
@@ -196,5 +129,21 @@ public class OduncKayitlariTestleri : E2ETest
             ustler.Add((await kutular.Nth(i).BoundingBoxAsync())!.Y);
 
         Assert.All(ustler, y => Assert.Equal(ustler[0], y));
+    }
+}
+
+public class GorevliKayitDetayTestleri : E2ETest
+{
+    public GorevliKayitDetayTestleri(AppFixture app) : base(app) { }
+
+    protected override string? Hesap => GorevliEposta;
+
+    [Fact]
+    public async Task Gorevli_uyenin_kaydini_salt_okunur_acabilmeli()
+    {
+        await GitAsync($"/my-loans/{Kod(101)}");
+
+        await Expect(Page.Locator(".borrower")).ToHaveTextAsync("Ödünç alan: Deniz Yılmaz (uye1@kutuphane.test)");
+        await Expect(Page.Locator(".extend-button")).ToHaveCountAsync(0);
     }
 }

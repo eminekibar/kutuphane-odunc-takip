@@ -85,21 +85,18 @@ public class ErisilebilirlikTestleri : E2ETest
     }
 
     [Fact]
-    public async Task Odunc_kayitlari_kayit_profil_ve_filtre_varken_WCAG_ihlali_icermemeli()
+    public async Task Odunc_kayitlari_ve_kayit_detayi_WCAG_ihlali_icermemeli()
     {
-        await ProfilKaydetAsync();
-        await OduncAlAsync("B001");
-        await OduncAlAsync("B003", "Ali Kaya", "ali@ornek.com");
         await GitAsync("/my-loans");
-        await KayitKarti("Veri Yapıları ve Algoritmalar").Locator(".return-button").ClickAsync();
-
-        // Özet, filtre, aktif ve iade edilmiş kayıtlar, menüdeki rozet ve profil alanı aynı anda ekranda.
-        await Expect(Page.Locator(".filter")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".loan-summary")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".history .loan-status")).ToHaveCountAsync(1);
+        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(2);
         await TaraAsync();
 
-        await Page.Locator(".filter-mine").ClickAsync();
+        await GitAsync($"/my-loans/{Kod(101)}");
+        await Expect(Page.Locator(".loan-status")).ToBeVisibleAsync();
+        await TaraAsync();
+
+        await GitAsync($"/my-loans/{Kod(103)}"); // uye2'nin kaydı
+        await Expect(Page.Locator(".no-loan")).ToBeVisibleAsync();
         await TaraAsync();
     }
 

@@ -1,6 +1,15 @@
 <article class="loan-status @StateClass @(IsDueSoon ? "due-soon" : "")" aria-labelledby="@TitleId">
     <header class="head">
-        <h3 id="@TitleId" class="title">@BookTitle</h3>
+        <h3 id="@TitleId" class="title">
+            @if (DetailHref is null)
+            {
+                @Loan.BookTitle
+            }
+            else
+            {
+                <a class="title-link" href="@DetailHref">@Loan.BookTitle</a>
+            }
+        </h3>
         <div class="badges">
             <span class="badge-state">@StateText</span>
             @if (IsDueSoon)
@@ -14,10 +23,9 @@
         </div>
     </header>
 
-    @* Eski kayıtlarda ad olmayabilir; o zaman satır hiç gösterilmez. *@
-    @if (!string.IsNullOrWhiteSpace(Loan.Member?.FullName))
+    @if (StaffView)
     {
-        <p class="borrower">@BorrowerText</p>
+        <p class="borrower">Ödünç alan: @Loan.MemberName (@Loan.MemberEmail)</p>
     }
 
     <dl class="facts">
@@ -40,14 +48,13 @@
     </dl>
 
     <div class="actions">
-        <button type="button" class="btn btn-outline-primary extend-button" disabled="@(!CanExtend)"
-                aria-describedby="@TitleId" @onclick="ExtendAsync">
-            Süreyi Uzat (+7 gün)
-        </button>
-        <button type="button" class="btn btn-primary return-button" disabled="@(State == LoanState.Returned)"
-                aria-describedby="@TitleId" @onclick="ReturnAsync">
-            İade Et
-        </button>
+        @if (!StaffView)
+        {
+            <button type="button" class="btn btn-outline-primary extend-button" disabled="@(!CanExtend)"
+                    aria-describedby="@(CanExtend ? TitleId : $"{TitleId} {ReasonId}")" @onclick="ExtendAsync">
+                Süreyi Uzat (+7 gün)
+            </button>
+        }
         @if (State != LoanState.Returned)
         {
             <button type="button" class="btn btn-outline-secondary calendar-button"
@@ -56,16 +63,18 @@
             </button>
         }
     </div>
+
+    @if (!StaffView && !CanExtend)
+    {
+        <p id="@ReasonId" class="extend-reason">@ExtendReason</p>
+    }
 </article>
 
 @code {
     private const string DateFormat = "dd.MM.yyyy";
 
     [Parameter, EditorRequired]
-    public Loan Loan { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public string BookTitle { get; set; } = "";
+    public LoanView Loan { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public DateTime Today { get; set; }
@@ -73,8 +82,13 @@
     [Parameter]
     public EventCallback<string> OnExtend { get; set; }
 
+    // Verilirse kitap adı bu adrese link olur (kaydın kendi sayfası).
     [Parameter]
-    public EventCallback<string> OnReturn { get; set; }
+    public string? DetailHref { get; set; }
+
+    // Görevlinin salt okunur görünümü: ödünç alan kişi yazar, uzatma butonu yoktur.
+    [Parameter]
+    public bool StaffView { get; set; }
 
     private LoanState State => LoanRules.GetState(Loan.Dates, Today);
     private int RemainingDays => LoanRules.RemainingDays(Loan.Dates, Today);
@@ -82,12 +96,18 @@
     private bool IsDueSoon => LoanRules.IsDueSoon(Loan.Dates, Today);
 
     // Sayfada birden fazla kayıt olacağı için başlık id'si kayıt koduna göre üretilir.
-    // Butonlar bu başlığa bağlanır; ekran okuyucu "İade Et" ile birlikte kitabın adını da okur.
+    // Butonlar bu başlığa bağlanır; ekran okuyucu "Süreyi Uzat" ile birlikte kitabın adını da okur.
     private string TitleId => $"loan-{Loan.Code}";
 
-    private string BorrowerText => string.IsNullOrWhiteSpace(Loan.Member?.Email)
-        ? $"Ödünç alan: {Loan.Member?.FullName}"
-        : $"Ödünç alan: {Loan.Member?.FullName} ({Loan.Member?.Email})";
+    private string ReasonId => $"{TitleId}-reason";
+
+    // Uzatma butonu pasifse sebebi.
+    private string ExtendReason => State switch
+    {
+        LoanState.Returned => "İade edilmiş kayıt uzatılamaz.",
+        LoanState.Overdue => "Gecikmiş kayıt uzatılamaz.",
+        _ => "Süre bir kez uzatılabilir."
+    };
 
     private string StateClass => State switch
     {
@@ -111,8 +131,6 @@
 
     private Task ExtendAsync() => OnExtend.InvokeAsync(Loan.Code);
 
-    private Task ReturnAsync() => OnReturn.InvokeAsync(Loan.Code);
-
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -122,7 +140,7 @@
     // Dosya her tıklamada o anki teslim tarihiyle üretilir; süre uzatıldıysa yeni tarih gelir.
     private async Task AddToCalendarAsync()
     {
-        var content = CalendarFileBuilder.Build(Loan, BookTitle, Time.GetUtcNow().UtcDateTime);
+        var content = CalendarFileBuilder.Build(Loan, Time.GetUtcNow().UtcDateTime);
         await JS.InvokeVoidAsync("kutuphane.downloadFile",
             CalendarFileBuilder.FileName(Loan), content, "text/calendar;charset=utf-8");
     }

@@ -107,17 +107,27 @@ public class ResponsiveTestleri : E2ETest
     [InlineData(375)]
     [InlineData(768)]
     [InlineData(1280)]
-    public async Task Odunc_kayitlari_ozet_ve_filtreyle_tasmamali(int genislik)
+    public async Task Odunc_kayitlari_ozetle_tasmamali(int genislik)
     {
         await GenislikAyarlaAsync(genislik);
-        await GitAsync("/books");
-        await VeriHazirlaAsync();
         await GitAsync("/my-loans");
 
         await Expect(Page.Locator(".loan-summary")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".filter")).ToBeVisibleAsync();
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(3);
+        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(2);
         await KontrolEtAsync("odunc-kayitlari", genislik);
+    }
+
+    [Theory]
+    [InlineData(375)]
+    [InlineData(768)]
+    [InlineData(1280)]
+    public async Task Kayit_detayi_tasmamali(int genislik)
+    {
+        await GenislikAyarlaAsync(genislik);
+        await GitAsync($"/my-loans/{Kod(101)}");
+
+        await Expect(Page.Locator(".loan-status")).ToBeVisibleAsync();
+        await KontrolEtAsync("kayit-detayi", genislik);
     }
 
     [Theory]
