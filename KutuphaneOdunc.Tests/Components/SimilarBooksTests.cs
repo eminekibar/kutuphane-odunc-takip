@@ -7,18 +7,10 @@ namespace KutuphaneOdunc.Tests.Components;
 
 public class SimilarBooksTests : BunitContext
 {
-    private static Book Kitap(string id, string kategori, int mevcut = 1) => new()
-    {
-        Id = id,
-        Title = $"Kitap {id}",
-        Author = "Yazar",
-        CategoryId = Kategori(kategori).Id, Category = Kategori(kategori),
-        CoverUrl = $"images/{id}.svg",
-        TotalCopies = 2,
-        AvailableCopies = mevcut
-    };
+    private static BookView Kitap(string id, string kategori, int mevcut = 1) =>
+        KitapGorunumu(id, $"Kitap {id}", kategori: kategori, toplam: 2, mevcut: mevcut, kapak: $"images/{id}.svg");
 
-    private static readonly List<Book> Kitaplar = new()
+    private static readonly List<BookView> Kitaplar = new()
     {
         Kitap("B001", "Bilim"),
         Kitap("B002", "Bilim", mevcut: 0),
@@ -29,7 +21,7 @@ public class SimilarBooksTests : BunitContext
         Kitap("B007", "Bilim")
     };
 
-    private IRenderedComponent<SimilarBooks> Ciz(Book gosterilen, IReadOnlyList<Book>? kitaplar = null, Action<Book>? onSelect = null) =>
+    private IRenderedComponent<SimilarBooks> Ciz(BookView gosterilen, IReadOnlyList<BookView>? kitaplar = null, Action<BookView>? onSelect = null) =>
         Render<SimilarBooks>(p => p
             .Add(x => x.Current, gosterilen)
             .Add(x => x.Books, kitaplar ?? Kitaplar)
@@ -61,7 +53,7 @@ public class SimilarBooksTests : BunitContext
     [Fact]
     public void Mevcut_olmayan_kitap_yer_kalirsa_en_sonda_gorunmeli()
     {
-        var kitaplar = new List<Book> { Kitap("B001", "Bilim"), Kitap("B002", "Bilim", mevcut: 0), Kitap("B004", "Bilim") };
+        var kitaplar = new List<BookView> { Kitap("B001", "Bilim"), Kitap("B002", "Bilim", mevcut: 0), Kitap("B004", "Bilim") };
 
         var cut = Ciz(kitaplar[0], kitaplar);
 
@@ -88,7 +80,7 @@ public class SimilarBooksTests : BunitContext
     [Fact]
     public void Karta_tiklaninca_OnSelect_o_kitapla_cagrilmali()
     {
-        Book? secilen = null;
+        BookView? secilen = null;
         var cut = Ciz(Kitaplar[0], onSelect: k => secilen = k);
 
         cut.FindAll(".book-card")[1].Click();

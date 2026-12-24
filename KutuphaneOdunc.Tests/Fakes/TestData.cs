@@ -22,6 +22,15 @@ public static class TestData
         }
     }
 
+    // Sayfa ve bileşen testleri için kitap, servisin döndürdüğü biçimde.
+    public static BookView KitapGorunumu(string id, string baslik = "Kitap", string yazar = "Yazar",
+        string kategori = "Kategori", int toplam = 3, int mevcut = 3, int yil = 2020,
+        string yayinevi = "Örnek Yayınları", string? kapak = null)
+    {
+        var category = Kategori(kategori);
+        return new BookView(id, baslik, yazar, category.Id, category.Name, yayinevi, yil, kapak, toplam, mevcut);
+    }
+
     public static ApplicationUser Uye(string adSoyad, string eposta) => new() { FullName = adSoyad, Email = eposta };
 
     // localStorage'a yazılacak biçim (LibraryState kayıtları böyle saklıyor).

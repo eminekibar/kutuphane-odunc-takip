@@ -35,15 +35,42 @@ public abstract class E2ETest : IAsyncLifetime
     // Testin hangi hesapla giriş yapmış başlayacağı. null: giriş yapılmamış.
     protected virtual string? Hesap => UyeEposta;
 
+    // Hesap bu değerdeyse test, kendisi için yeni kaydolmuş bir üyeyle başlar (adı Ad). Ödünç alan testler
+    // bunu kullanır: aynı sınıftaki testler aynı veritabanını paylaştığı için birbirinin kayıtlarını görmezler.
+    protected const string YeniUye = "yeni-uye";
+
+    // Veritabanı her test sınıfının başında örnek verinin yüklendiği haline döndürülür (AppFixture).
+    // xUnit bir sınıfın testlerini art arda çalıştırıyor; sınıf değişince sıfırlanır.
+    private static Type? _sonSinif;
+
     public async Task InitializeAsync()
     {
+        if (_sonSinif != GetType())
+        {
+            await _app.VeritabaniniSifirlaAsync();
+            _sonSinif = GetType();
+        }
+
         var options = BaglamAyarlari();
-        if (Hesap is not null)
+        if (Hesap == YeniUye)
+            options.StorageState = await YeniUyeOturumuAsync();
+        else if (Hesap is not null)
             options.StorageState = await OturumAsync(Hesap);
 
         _context = await _app.Browser.NewContextAsync(options);
         Page = await _context.NewPageAsync();
     }
+
+    private async Task<string> YeniUyeOturumuAsync()
+    {
+        await using var context = await _app.Browser.NewContextAsync(BaglamAyarlari());
+        await KaydolAsync(await context.NewPageAsync());
+
+        return await context.StorageStateAsync();
+    }
+
+    // Yeni başlatılmış uygulamada da aynı tarayıcı bağlamıyla devam etmek için (bkz. AppFixture.YenidenBaslatAsync).
+    protected AppFixture App => _app;
 
     private BrowserNewContextOptions BaglamAyarlari() => new()
     {
@@ -67,14 +94,18 @@ public abstract class E2ETest : IAsyncLifetime
         return oturum;
     }
 
-    // Giriş formunu doldurup gönderir ve giriş sayfasından çıkılmasını bekler.
+    // Giriş formunu doldurup gönderir ve menüde giriş yapan kullanıcının görünmesini bekler.
+    // Girişten sonra "/" adresi uygulama içinde "/books"a yönleniyor; ilk sayfanın "load" olayı bu yüzden
+    // bazen hiç gelmiyordu. Adres değişince (Commit) yetiniliyor, hazır olduğu menüden anlaşılıyor.
     protected static async Task GirisYapAsync(IPage page, string eposta, string sifre = DenemeSifresi)
     {
         await page.GotoAsync("/Account/Login");
         await page.Locator("#login-email").FillAsync(eposta);
         await page.Locator("#login-password").FillAsync(sifre);
         await page.Locator("main form button[type=submit]").ClickAsync();
-        await page.WaitForURLAsync(url => !url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase));
+        await page.WaitForURLAsync(url => !url.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase),
+            new() { WaitUntil = WaitUntilState.Commit });
+        await Expect(page.Locator(".nav-user")).ToBeVisibleAsync();
     }
 
     public Task DisposeAsync() => _context.CloseAsync();
@@ -125,25 +156,35 @@ public abstract class E2ETest : IAsyncLifetime
         await Page.Locator(".borrow-button").ClickAsync();
     }
 
-    protected async Task FormuDoldurAsync(string ad, string eposta)
-    {
-        await Page.Locator("#borrow-fullname").FillAsync(ad);
-        await Page.Locator("#borrow-email").FillAsync(eposta);
-        // InputText değeri "change" olayında alıyor; alandan çıkınca tetikleniyor.
-        await Page.Locator("#borrow-email").BlurAsync();
-    }
+    // Ad ve e-posta profilden dolu geliyor; kullanıcı sadece teslim süresi onayını işaretliyor (#83).
+    protected Task FormuOnaylaAsync() => Page.Locator("#borrow-accept").CheckAsync();
 
     protected Task FormuGonderAsync() => Page.Locator("main form button[type=submit]").ClickAsync();
 
-    // Kitabı ödünç alır ve oluşan ödünç kodunu döndürür.
-    protected async Task<string> OduncAlAsync(string kitapId, string ad = Ad, string eposta = Eposta)
+    // Oturumdaki üyeyle kitabı ödünç alır ve oluşan ödünç kodunu döndürür.
+    protected async Task<string> OduncAlAsync(string kitapId)
     {
         await FormuAcAsync(kitapId);
-        await FormuDoldurAsync(ad, eposta);
+        await FormuOnaylaAsync();
         await FormuGonderAsync();
 
         var kod = Page.Locator(".result .code");
         await Expect(kod).ToBeVisibleAsync();
         return (await kod.TextContentAsync())!.Trim();
+    }
+
+    // Bu sayfada yeni bir üye hesabı açar; sayfa o hesapla giriş yapmış olur.
+    // Aynı sınıfta, varsayılan hesabın kayıtlarını değiştirmeden ödünç almak isteyen testler için.
+    protected Task YeniUyeOlAsync() => KaydolAsync(Page);
+
+    private static async Task KaydolAsync(IPage page)
+    {
+        await page.GotoAsync("/Account/Register");
+        await page.Locator("#register-fullname").FillAsync(Ad);
+        await page.Locator("#register-email").FillAsync($"uye-{Guid.NewGuid():N}@kutuphane.test");
+        await page.Locator("#register-password").FillAsync(DenemeSifresi);
+        await page.Locator("#register-confirm-password").FillAsync(DenemeSifresi);
+        await page.Locator("main form button[type=submit]").ClickAsync();
+        await Expect(page.Locator(".nav-user .user-name")).ToHaveTextAsync(Ad);
     }
 }

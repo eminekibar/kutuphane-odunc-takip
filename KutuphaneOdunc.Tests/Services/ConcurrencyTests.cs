@@ -23,7 +23,7 @@ public class ConcurrencyTests : IAsyncLifetime
     }
 
     private Task<OperationResult> OduncAl(ApplicationUser uye, string kitapId) =>
-        Servis(uye, Roles.Member).BorrowAsync(kitapId, new BorrowFormModel { FullName = uye.FullName, Email = uye.Email! });
+        Servis(uye, Roles.Member).BorrowAsync(kitapId, new BorrowFormModel { FullName = uye.FullName, Email = uye.Email!, AcceptTerms = true });
 
     private Task<OperationResult> IadeAl(string kod) => Servis(_db.Gorevli, Roles.Staff).ReturnAsync(kod);
 

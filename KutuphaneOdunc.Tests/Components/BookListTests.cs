@@ -7,18 +7,25 @@ namespace KutuphaneOdunc.Tests.Components;
 
 public class BookListTests : BunitContext
 {
-    private static List<Book> OrnekKitaplar() => new()
+    private static List<BookView> OrnekKitaplar() => new()
     {
-        new() { Id = "B001", Title = "Yazılım Tasarımına Giriş", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), PublicationYear = 2022, TotalCopies = 5, AvailableCopies = 3 },
-        new() { Id = "B004", Title = "Web Uygulamalarında Bileşen Mimarisi", Author = "Ayşe Yılmaz", CategoryId = Kategori("Bilgisayar Bilimleri").Id, Category = Kategori("Bilgisayar Bilimleri"), PublicationYear = 2024, TotalCopies = 3, AvailableCopies = 2 },
-        new() { Id = "B010", Title = "İstanbul'da Son Vapur", Author = "Oğuz Kayacan", CategoryId = Kategori("Edebiyat").Id, Category = Kategori("Edebiyat"), PublicationYear = 2021, TotalCopies = 3, AvailableCopies = 3 },
-        new() { Id = "B012", Title = "Sessiz Kasaba", Author = "Oğuz Kayacan", CategoryId = Kategori("Edebiyat").Id, Category = Kategori("Edebiyat"), PublicationYear = 2016, TotalCopies = 1, AvailableCopies = 0 }
+        KitapGorunumu("B001", "Yazılım Tasarımına Giriş", "Ayşe Yılmaz", "Bilgisayar Bilimleri", toplam: 5, mevcut: 3, yil: 2022),
+        KitapGorunumu("B004", "Web Uygulamalarında Bileşen Mimarisi", "Ayşe Yılmaz", "Bilgisayar Bilimleri", toplam: 3, mevcut: 2, yil: 2024),
+        KitapGorunumu("B010", "İstanbul'da Son Vapur", "Oğuz Kayacan", "Edebiyat", toplam: 3, mevcut: 3, yil: 2021),
+        KitapGorunumu("B012", "Sessiz Kasaba", "Oğuz Kayacan", "Edebiyat", toplam: 1, mevcut: 0, yil: 2016)
     };
 
-    private IRenderedComponent<BookList> RenderList(Action<Book>? onSelected = null) =>
+    // Veritabanındaki kategoriler: "Tarih"in kitabı yok ama listede görünmeli.
+    private static List<Category> OrnekKategoriler() => new()
+    {
+        Kategori("Bilgisayar Bilimleri"), Kategori("Edebiyat"), Kategori("Tarih")
+    };
+
+    private IRenderedComponent<BookList> RenderList(Action<BookView>? onSelected = null) =>
         Render<BookList>(p => p
             .Add(x => x.Books, OrnekKitaplar())
-            .Add(x => x.OnBookSelected, onSelected ?? new Action<Book>(_ => { })));
+            .Add(x => x.Categories, OrnekKategoriler())
+            .Add(x => x.OnBookSelected, onSelected ?? new Action<BookView>(_ => { })));
 
     private static List<string> KartBasliklari(IRenderedComponent<BookList> cut) =>
         cut.FindAll(".book-card .title").Select(e => e.TextContent).ToList();
@@ -33,13 +40,13 @@ public class BookListTests : BunitContext
     }
 
     [Fact]
-    public void Kategori_listesi_kitaplardaki_kategorilerden_olusmali()
+    public void Kategori_listesi_verilen_kategorilerden_olusmali()
     {
         var cut = RenderList();
 
         var secenekler = cut.FindAll("#book-category option").Select(o => o.TextContent).ToList();
 
-        Assert.Equal(new[] { "Tüm kategoriler", "Bilgisayar Bilimleri", "Edebiyat" }, secenekler);
+        Assert.Equal(new[] { "Tüm kategoriler", "Bilgisayar Bilimleri", "Edebiyat", "Tarih" }, secenekler);
     }
 
     [Fact]
@@ -77,9 +84,20 @@ public class BookListTests : BunitContext
     {
         var cut = RenderList();
 
-        cut.Find("#book-category").Change("Edebiyat");
+        cut.Find("#book-category").Change(Kategori("Edebiyat").Id.ToString());
 
         Assert.Equal(new[] { "İstanbul'da Son Vapur", "Sessiz Kasaba" }, KartBasliklari(cut));
+    }
+
+    [Fact]
+    public void Kitabi_olmayan_kategori_secilince_bos_liste_gorunmeli()
+    {
+        var cut = RenderList();
+
+        cut.Find("#book-category").Change(Kategori("Tarih").Id.ToString());
+
+        Assert.Empty(cut.FindAll(".book-card"));
+        Assert.Contains("Kitap bulunamadı", cut.Find(".empty").TextContent);
     }
 
     [Fact]
@@ -87,7 +105,7 @@ public class BookListTests : BunitContext
     {
         var cut = RenderList();
 
-        cut.Find("#book-category").Change("Bilgisayar Bilimleri");
+        cut.Find("#book-category").Change(Kategori("Bilgisayar Bilimleri").Id.ToString());
         cut.Find("#book-search").Input("web");
 
         Assert.Equal(new[] { "Web Uygulamalarında Bileşen Mimarisi" }, KartBasliklari(cut));
@@ -108,7 +126,7 @@ public class BookListTests : BunitContext
     [Fact]
     public void Secilen_kitap_OnBookSelected_ile_bildirilmeli()
     {
-        Book? secilen = null;
+        BookView? secilen = null;
         var cut = RenderList(b => secilen = b);
 
         // Liste ada göre sıralı geldiği için kart sırasıyla değil adıyla bulunuyor (#49).
@@ -119,10 +137,10 @@ public class BookListTests : BunitContext
 
     // Sıralama ve "Sadece ödünç alınabilir olanlar" (#49)
 
-    private IRenderedComponent<BookList> RenderList(List<Book> kitaplar) =>
-        Render<BookList>(p => p.Add(x => x.Books, kitaplar));
+    private IRenderedComponent<BookList> RenderList(List<BookView> kitaplar) =>
+        Render<BookList>(p => p.Add(x => x.Books, kitaplar).Add(x => x.Categories, new List<Category> { Kategori("Kategori") }));
 
-    private static Book Kitap(string baslik) => new() { Id = baslik, Title = baslik, Author = "Yazar", CategoryId = Kategori("Kategori").Id, Category = Kategori("Kategori"), TotalCopies = 1, AvailableCopies = 1 };
+    private static BookView Kitap(string baslik) => KitapGorunumu(baslik, baslik, toplam: 1, mevcut: 1);
 
     [Fact]
     public void Varsayilan_siralama_ada_gore_olmali()
@@ -157,7 +175,7 @@ public class BookListTests : BunitContext
     [Fact]
     public void Turkce_alfabe_sirasi_uygulanmali()
     {
-        var cut = RenderList(new List<Book> { Kitap("Çiçek"), Kitap("Cam"), Kitap("Şeker"), Kitap("Su") });
+        var cut = RenderList(new List<BookView> { Kitap("Çiçek"), Kitap("Cam"), Kitap("Şeker"), Kitap("Su") });
 
         Assert.Equal(new[] { "Cam", "Çiçek", "Su", "Şeker" }, KartBasliklari(cut));
     }
@@ -165,7 +183,7 @@ public class BookListTests : BunitContext
     [Fact]
     public void Noktasiz_I_noktali_I_dan_once_gelmeli()
     {
-        var cut = RenderList(new List<Book> { Kitap("İnci"), Kitap("Irmak"), Kitap("Ilık") });
+        var cut = RenderList(new List<BookView> { Kitap("İnci"), Kitap("Irmak"), Kitap("Ilık") });
 
         Assert.Equal(new[] { "Ilık", "Irmak", "İnci" }, KartBasliklari(cut));
     }
@@ -191,7 +209,7 @@ public class BookListTests : BunitContext
     {
         var cut = RenderList();
 
-        cut.Find("#book-category").Change("Edebiyat");
+        cut.Find("#book-category").Change(Kategori("Edebiyat").Id.ToString());
         cut.Find("#book-sort").Change("year");
         Assert.Equal(new[] { "İstanbul'da Son Vapur", "Sessiz Kasaba" }, KartBasliklari(cut));
 

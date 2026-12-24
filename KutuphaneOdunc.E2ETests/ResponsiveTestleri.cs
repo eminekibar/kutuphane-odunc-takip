@@ -187,8 +187,10 @@ public class ResponsiveTestleri : E2ETest
     [InlineData(1280)]
     public async Task Bildirim_gorunurken_tasmamali(int genislik)
     {
+        // Üç genişlik aynı veritabanında çalışıyor; her biri yeni bir üyeyle ödünç alıyor.
+        await YeniUyeOlAsync();
         await GenislikAyarlaAsync(genislik);
-        await OduncAlAsync("B011");
+        await OduncAlAsync("B001");
 
         await Expect(Page.Locator(".toast-item")).ToBeVisibleAsync();
         await KontrolEtAsync("bildirim", genislik);

@@ -3,7 +3,7 @@
     <span class="info">
         <span class="title">@Book.Title</span>
         <span class="author">@Book.Author</span>
-        <span class="category">@Book.Category.Name</span>
+        <span class="category">@Book.CategoryName</span>
         <span class="stock">
             <span>Mevcut kopya: @Book.AvailableCopies</span>
             @if (Book.AvailableCopies == 0)
@@ -18,10 +18,10 @@
     private const string DefaultCover = "images/default.svg";
 
     [Parameter, EditorRequired]
-    public Book Book { get; set; } = default!;
+    public BookView Book { get; set; } = default!;
 
     [Parameter]
-    public EventCallback<Book> OnSelect { get; set; }
+    public EventCallback<BookView> OnSelect { get; set; }
 
     private bool coverFailed;
 

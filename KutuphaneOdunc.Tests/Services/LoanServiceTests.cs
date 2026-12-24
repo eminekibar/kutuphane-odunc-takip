@@ -30,7 +30,7 @@ public class LoanServiceTests : IAsyncLifetime
     private void Uye2() => _user.GirisYap(_db.Uye2, Roles.Member);
     private void Gorevli() => _user.GirisYap(_db.Gorevli, Roles.Staff);
 
-    private static BorrowFormModel Form(string ad = "Deniz Yılmaz") => new() { FullName = ad, Email = "uye1@kutuphane.test" };
+    private static BorrowFormModel Form(string ad = "Deniz Yılmaz") => new() { FullName = ad, Email = "uye1@kutuphane.test", AcceptTerms = true };
 
     private static void Reddedildi(string mesaj, OperationResult sonuc)
     {
@@ -125,6 +125,18 @@ public class LoanServiceTests : IAsyncLifetime
 
         Assert.Equal(4, await _db.KayitSayisiAsync());
         Assert.Equal(once, await _db.KopyaAsync("B001"));
+    }
+
+    // Onay kutusu tarayıcıda zorunlu; istek elle gönderilse bile sunucu kabul etmemeli (#83).
+    [Fact]
+    public async Task Onay_kutusu_isaretlenmeden_kayit_olusmamali()
+    {
+        var form = Form();
+        form.AcceptTerms = false;
+
+        Reddedildi("Form bilgileri geçersiz.", await _service.BorrowAsync("B001", form));
+
+        Assert.Equal(4, await _db.KayitSayisiAsync());
     }
 
     [Fact]

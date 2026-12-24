@@ -1,5 +1,5 @@
-﻿@page "/books"
-@inject LibraryState Library
+@page "/books"
+@inject ICatalogService Catalog
 @inject NavigationManager Navigation
 
 <PageTitle>Kitaplar - Kütüphane Ödünç Takip</PageTitle>
@@ -11,34 +11,35 @@
 {
     <div class="alert alert-danger" role="alert">@errorMessage</div>
 }
-else if (books is null)
+else if (books is null || categories is null)
 {
     <p class="loading" role="status">Yükleniyor...</p>
 }
 else
 {
-    <BookList Books="books" OnBookSelected="OpenDetails" />
+    <BookList Books="books" Categories="categories" OnBookSelected="OpenDetails" />
 }
 
 @code {
-    private List<Book>? books;
+    private IReadOnlyList<BookView>? books;
+    private IReadOnlyList<Category>? categories;
     private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            await Library.InitializeAsync();
-            books = Library.Books.ToList();
+            books = await Catalog.GetBooksAsync();
+            categories = await Catalog.GetCategoriesAsync();
         }
         catch (Exception)
         {
-            // books.json okunamadı ya da bozuk (ağ hatası, geçersiz JSON).
+            // Veritabanına ulaşılamadı.
             errorMessage = "Kitap listesi yüklenemedi. Sayfayı yenileyip tekrar deneyin.";
         }
     }
 
-    private void OpenDetails(Book book)
+    private void OpenDetails(BookView book)
     {
         Navigation.NavigateTo($"books/{book.Id}");
     }
