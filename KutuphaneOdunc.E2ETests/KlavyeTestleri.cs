@@ -23,19 +23,8 @@ public class KlavyeTestleri : E2ETest
         Assert.Fail($"{hedef} elemanına {enFazla} Tab basışında ulaşılamadı.");
     }
 
-    private Task ProfilVeKayitlariHazirlaAsync() => DepolamayiDegistirAsync("""
-        const gun = n => { const d = new Date(); d.setDate(d.getDate() + n);
-            const p = x => String(x).padStart(2, '0');
-            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T00:00:00`; };
-        const yil = new Date().getFullYear();
-        localStorage.setItem('kutuphane.profile', JSON.stringify({ FullName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com' }));
-        localStorage.setItem('kutuphane.loans', JSON.stringify([
-            { Id: `LIB-${yil}-101`, BookId: 'B001', BorrowerName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com',
-              BorrowDate: gun(-2), DueDate: gun(12), ReturnedAt: null, IsExtended: false },
-            { Id: `LIB-${yil}-102`, BookId: 'B003', BorrowerName: 'Ali Kaya', Email: 'ali@ornek.com',
-              BorrowDate: gun(-2), DueDate: gun(12), ReturnedAt: null, IsExtended: false }
-        ]));
-        """);
+    private Task ProfilHazirlaAsync() => DepolamayiDegistirAsync(
+        "localStorage.setItem('kutuphane.profile', JSON.stringify({ FullName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com' }));");
 
     [Fact]
     public async Task Profil_klavyeyle_olusturulmali()
@@ -59,7 +48,7 @@ public class KlavyeTestleri : E2ETest
     public async Task Profil_silme_sorusu_klavyeyle_iptal_edilip_onaylanmali()
     {
         await GitAsync("/books");
-        await ProfilVeKayitlariHazirlaAsync();
+        await ProfilHazirlaAsync();
         await GitAsync("/profile");
 
         // Sil → odak soruya taşınıyor (#39).
@@ -89,8 +78,7 @@ public class KlavyeTestleri : E2ETest
     public async Task Kitap_klavyeyle_profilden_dolu_formla_odunc_alinmali()
     {
         await GitAsync("/books");
-        await DepolamayiDegistirAsync(
-            "localStorage.setItem('kutuphane.profile', JSON.stringify({ FullName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com' }));");
+        await ProfilHazirlaAsync();
 
         await TabIleGitAsync(KitapKarti("Yazılım Tasarımına Giriş"));
         await Klavye.PressAsync("Enter");
@@ -113,42 +101,21 @@ public class KlavyeTestleri : E2ETest
     }
 
     [Fact]
-    public async Task Sure_klavyeyle_uzatilip_kitap_iade_edilmeli()
+    public async Task Teslimi_yaklasan_kayit_klavyeyle_uzatilmali()
     {
-        await GitAsync("/books");
-        await ProfilVeKayitlariHazirlaAsync();
+        await GirisYapAsync(Page, Uye2Eposta);
         await GitAsync("/my-loans");
-        var kart = KayitKarti("Yazılım Tasarımına Giriş");
+        var kart = KayitKarti("Düşünmenin Kısa Tarihi");
+        await Expect(kart.Locator(".badge-due-soon")).ToHaveTextAsync("Teslimi yaklaşıyor");
+        await Expect(kart.Locator(".remaining")).ToHaveTextAsync("2 gün kaldı");
 
         await TabIleGitAsync(kart.Locator(".extend-button"));
         await Klavye.PressAsync("Enter");
+
         await Expect(Page.Locator(".feedback")).ToBeFocusedAsync();
         await Expect(kart.Locator(".badge-extended")).ToBeVisibleAsync();
-
-        await TabIleGitAsync(kart.Locator(".return-button"));
-        await Klavye.PressAsync("Enter");
-        await Expect(Page.Locator(".feedback")).ToBeFocusedAsync();
-        await Expect(Page.Locator(".history .loan-status")).ToHaveCountAsync(1);
-    }
-
-    [Fact]
-    public async Task Sadece_benim_kayitlarim_klavyeyle_secilmeli()
-    {
-        await GitAsync("/books");
-        await ProfilVeKayitlariHazirlaAsync();
-        await GitAsync("/my-loans");
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(2);
-
-        await TabIleGitAsync(Page.Locator(".filter-mine"));
-        await Klavye.PressAsync("Space");
-        await Expect(Page.Locator(".filter-mine")).ToHaveAttributeAsync("aria-pressed", "true");
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(1);
-
-        // Shift+Tab ile geri dönüp "Tüm kayıtlar".
-        await Klavye.PressAsync("Shift+Tab");
-        await Expect(Page.Locator(".filter-all")).ToBeFocusedAsync();
-        await Klavye.PressAsync("Enter");
-        await Expect(Page.Locator(".loan-status")).ToHaveCountAsync(2);
+        await Expect(kart.Locator(".badge-due-soon")).ToHaveCountAsync(0);
+        await Expect(kart.Locator(".remaining")).ToHaveTextAsync("9 gün");
     }
 
     [Fact]
@@ -191,11 +158,9 @@ public class KlavyeTestleri : E2ETest
     [Fact]
     public async Task Takvime_ekle_klavyeyle_dosya_indirmeli()
     {
-        await GitAsync("/books");
-        await ProfilVeKayitlariHazirlaAsync();
         await GitAsync("/my-loans");
 
-        await TabIleGitAsync(KayitKarti("Yazılım Tasarımına Giriş").Locator(".calendar-button"));
+        await TabIleGitAsync(KayitKarti("Rüzgârın Getirdiği Mektuplar").Locator(".calendar-button"));
         var indirme = await Page.RunAndWaitForDownloadAsync(() => Klavye.PressAsync("Enter"));
 
         Assert.EndsWith(".ics", indirme.SuggestedFilename);

@@ -11,7 +11,7 @@ public class MenuTestleri : E2ETest
     private ILocator Rozet => Page.Locator("nav a[href='my-loans'] .loan-badge");
 
     [Fact]
-    public async Task Rozet_odunc_alma_ve_iadeyle_guncellenmeli()
+    public async Task Rozet_odunc_alinca_guncellenmeli()
     {
         await GitAsync("/books");
         await Expect(Rozet).ToHaveCountAsync(0);
@@ -22,10 +22,6 @@ public class MenuTestleri : E2ETest
 
         await OduncAlAsync("B005");
         await Expect(Rozet).ToHaveTextAsync("2");
-
-        await GitAsync("/my-loans");
-        await KayitKarti("Ağ Güvenliğinin Temelleri").Locator(".return-button").ClickAsync();
-        await Expect(Rozet).ToHaveTextAsync("1");
     }
 
     // #69: rozet gelince "Ödünç Kayıtlarım" iki satıra bölünüyordu (masaüstünde menü 240 piksel).

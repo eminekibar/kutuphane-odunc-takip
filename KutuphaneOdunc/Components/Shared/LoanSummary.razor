@@ -15,7 +15,7 @@
 
 @code {
     [Parameter, EditorRequired]
-    public IReadOnlyList<Loan> Loans { get; set; } = Array.Empty<Loan>();
+    public IReadOnlyList<LoanView> Loans { get; set; } = Array.Empty<LoanView>();
 
     [Parameter, EditorRequired]
     public DateTime Today { get; set; }

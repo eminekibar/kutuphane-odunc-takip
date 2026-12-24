@@ -3,7 +3,6 @@ using KutuphaneOdunc.Components.Shared;
 using KutuphaneOdunc.Models;
 using KutuphaneOdunc.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
-using static KutuphaneOdunc.Tests.Fakes.TestData;
 
 namespace KutuphaneOdunc.Tests.Components;
 
@@ -22,25 +21,16 @@ public class LoanStatusTests : BunitContext
     private static readonly DateTime AktifGun = new(2026, 11, 10);
     private static readonly DateTime GecikmisGun = new(2026, 11, 18);
 
-    private static Loan OrnekKayit(DateTime? iadeTarihi = null, bool uzatildi = false) => new()
-    {
-        Code = "LIB-2026-101",
-        BookId = "B001",
-        Member = Uye("Ayşe Yılmaz", "ayse@ornek.com"),
-        BorrowedAt = BorrowedAt,
-        DueAt = DueAt,
-        ReturnedAt = iadeTarihi,
-        IsExtended = uzatildi
-    };
+    private static LoanView OrnekKayit(DateTime? iadeTarihi = null, bool uzatildi = false) => new(
+        "LIB-2026-101", "B001", "Yazılım Tasarımına Giriş", "Ayşe Yılmaz", "ayse@ornek.com",
+        BorrowedAt, DueAt, uzatildi, iadeTarihi);
 
-    private IRenderedComponent<LoanStatus> Ciz(Loan kayit, DateTime bugun,
-        Action<string>? onExtend = null, Action<string>? onReturn = null) =>
+    private IRenderedComponent<LoanStatus> Ciz(LoanView kayit, DateTime bugun,
+        Action<string>? onExtend = null) =>
         Render<LoanStatus>(p => p
             .Add(x => x.Loan, kayit)
-            .Add(x => x.BookTitle, "Yazılım Tasarımına Giriş")
             .Add(x => x.Today, bugun)
-            .Add(x => x.OnExtend, onExtend ?? (_ => { }))
-            .Add(x => x.OnReturn, onReturn ?? (_ => { })));
+            .Add(x => x.OnExtend, onExtend ?? (_ => { })));
 
     private static bool Pasif(IRenderedComponent<LoanStatus> cut, string selector) =>
         cut.Find(selector).HasAttribute("disabled");
@@ -51,7 +41,7 @@ public class LoanStatusTests : BunitContext
         var cut = Ciz(OrnekKayit(), AktifGun);
 
         var bilgiler = cut.FindAll(".facts dd").Select(d => d.TextContent.Trim()).ToList();
-        Assert.Equal("Yazılım Tasarımına Giriş", cut.Find("h3").TextContent);
+        Assert.Equal("Yazılım Tasarımına Giriş", cut.Find("h3").TextContent.Trim());
         Assert.Equal(new[] { "LIB-2026-101", "01.11.2026", "15.11.2026", "5 gün" }, bilgiler);
     }
 
@@ -151,39 +141,48 @@ public class LoanStatusTests : BunitContext
     // Butonlar (K7, K9)
 
     [Fact]
-    public void Aktif_ve_uzatilmamis_kayitta_iki_buton_da_aktif_olmali()
+    public void Aktif_ve_uzatilmamis_kayitta_uzat_butonu_aktif_olmali()
     {
         var cut = Ciz(OrnekKayit(), AktifGun);
 
         Assert.False(Pasif(cut, ".extend-button"));
-        Assert.False(Pasif(cut, ".return-button"));
+        Assert.Empty(cut.FindAll(".extend-reason"));
+    }
+
+    // İadeyi görevli onaylıyor (#85); üyenin kartında iade butonu yok.
+    [Fact]
+    public void Iade_butonu_olmamali()
+    {
+        var cut = Ciz(OrnekKayit(), AktifGun);
+
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Contains("İade"));
     }
 
     [Fact]
-    public void Uzatilmis_kayitta_uzat_butonu_pasif_olmali()
+    public void Uzatilmis_kayitta_uzat_butonu_pasif_olmali_ve_sebebi_yazmali()
     {
         var cut = Ciz(OrnekKayit(uzatildi: true), AktifGun);
 
         Assert.True(Pasif(cut, ".extend-button"));
-        Assert.False(Pasif(cut, ".return-button"));
+        Assert.Equal("Süre bir kez uzatılabilir.", cut.Find(".extend-reason").TextContent);
     }
 
     [Fact]
-    public void Gecikmis_kayitta_uzat_butonu_pasif_iade_butonu_aktif_olmali()
+    public void Gecikmis_kayitta_uzat_butonu_pasif_olmali_ve_sebebi_yazmali()
     {
         var cut = Ciz(OrnekKayit(), GecikmisGun);
 
         Assert.True(Pasif(cut, ".extend-button"));
-        Assert.False(Pasif(cut, ".return-button"));
+        Assert.Equal("Gecikmiş kayıt uzatılamaz.", cut.Find(".extend-reason").TextContent);
     }
 
     [Fact]
-    public void Iade_edilmis_kayitta_iki_buton_da_pasif_olmali()
+    public void Iade_edilmis_kayitta_uzat_butonu_pasif_olmali_ve_sebebi_yazmali()
     {
         var cut = Ciz(OrnekKayit(iadeTarihi: new DateTime(2026, 11, 8)), AktifGun);
 
         Assert.True(Pasif(cut, ".extend-button"));
-        Assert.True(Pasif(cut, ".return-button"));
+        Assert.Equal("İade edilmiş kayıt uzatılamaz.", cut.Find(".extend-reason").TextContent);
     }
 
     // Callback'ler
@@ -199,36 +198,37 @@ public class LoanStatusTests : BunitContext
         Assert.Equal("LIB-2026-101", gelenKod);
     }
 
-    [Fact]
-    public void Iade_butonu_OnReturn_u_kayit_koduyla_cagirmali()
-    {
-        string? gelenKod = null;
-        var cut = Ciz(OrnekKayit(), AktifGun, onReturn: kod => gelenKod = kod);
-
-        cut.Find(".return-button").Click();
-
-        Assert.Equal("LIB-2026-101", gelenKod);
-    }
-
     // Ödünç alan kişi
 
     [Fact]
-    public void Odunc_alan_kisi_ve_e_posta_gorunmeli()
+    public void Uyenin_kartinda_odunc_alan_satiri_olmamali()
     {
-        var cut = Ciz(OrnekKayit(), AktifGun);
-
-        Assert.Equal("Ödünç alan: Ayşe Yılmaz (ayse@ornek.com)", cut.Find(".borrower").TextContent);
+        Assert.Empty(Ciz(OrnekKayit(), AktifGun).FindAll(".borrower"));
     }
 
     [Fact]
-    public void Ad_kayitli_degilse_odunc_alan_satiri_gorunmemeli()
+    public void Gorevli_gorunumunde_odunc_alan_yazmali_ve_uzat_butonu_olmamali()
     {
-        var kayit = OrnekKayit();
-        kayit.Member.FullName = "";
+        var cut = Render<LoanStatus>(p => p
+            .Add(x => x.Loan, OrnekKayit())
+            .Add(x => x.Today, AktifGun)
+            .Add(x => x.StaffView, true));
 
-        var cut = Ciz(kayit, AktifGun);
+        Assert.Equal("Ödünç alan: Ayşe Yılmaz (ayse@ornek.com)", cut.Find(".borrower").TextContent);
+        Assert.Empty(cut.FindAll(".extend-button"));
+        Assert.Empty(cut.FindAll(".extend-reason"));
+    }
 
-        Assert.Empty(cut.FindAll(".borrower"));
+    [Fact]
+    public void Detay_adresi_verilirse_kitap_adi_link_olmali()
+    {
+        var cut = Render<LoanStatus>(p => p
+            .Add(x => x.Loan, OrnekKayit())
+            .Add(x => x.Today, AktifGun)
+            .Add(x => x.DetailHref, "my-loans/LIB-2026-101"));
+
+        Assert.Equal("my-loans/LIB-2026-101", cut.Find("h3 a").GetAttribute("href"));
+        Assert.Empty(Ciz(OrnekKayit(), AktifGun).FindAll("h3 a"));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public class LoanStatusTests : BunitContext
 
         Assert.Equal("loan-LIB-2026-101", cut.Find("h3").Id);
         Assert.Equal("loan-LIB-2026-101", cut.Find(".extend-button").GetAttribute("aria-describedby"));
-        Assert.Equal("loan-LIB-2026-101", cut.Find(".return-button").GetAttribute("aria-describedby"));
+        Assert.Equal("loan-LIB-2026-101", cut.Find(".calendar-button").GetAttribute("aria-describedby"));
     }
 
     // Takvime ekle (#47)
@@ -278,13 +278,10 @@ public class LoanStatusTests : BunitContext
     public void Sure_uzatildiktan_sonra_yeni_teslim_tarihiyle_indirilmeli()
     {
         JSInterop.SetupVoid("kutuphane.downloadFile", _ => true).SetVoidResult();
-        var kayit = OrnekKayit();
-        var cut = Ciz(kayit, AktifGun);
+        var cut = Ciz(OrnekKayit(), AktifGun);
 
         // Sayfa uzatmadan sonra kartı güncel kayıtla yeniden çiziyor (#16).
-        kayit.DueAt = DueAt.AddDays(7);
-        kayit.IsExtended = true;
-        cut.Render();
+        cut.Render(p => p.Add(x => x.Loan, OrnekKayit(uzatildi: true) with { DueAt = DueAt.AddDays(7) }));
         cut.Find(".calendar-button").Click();
 
         var icerik = (string)JSInterop.VerifyInvoke("kutuphane.downloadFile").Arguments[1]!;

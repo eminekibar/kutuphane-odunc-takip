@@ -1,25 +1,23 @@
 @page "/my-loans"
 @attribute [Authorize]
-@implements IDisposable
-@inject LibraryState Library
-@inject ProfileService Profiles
+@inject ILoanService LoanService
 @inject TimeProvider Time
 @inject ToastService Toasts
 
 <PageTitle>Ödünç Kayıtlarım - Kütüphane Ödünç Takip</PageTitle>
 
 <h1>Ödünç Kayıtlarım</h1>
-<p class="lead-text">Ödünç aldığınız kitapları buradan uzatabilir ve iade edebilirsiniz.</p>
+<p class="lead-text">Ödünç aldığınız kitapların teslim tarihini buradan takip edebilir, süreyi bir kez uzatabilirsiniz. İadeyi kütüphane görevlisi onaylar.</p>
 
 @if (errorMessage is not null)
 {
     <div class="alert alert-danger" role="alert">@errorMessage</div>
 }
-else if (!loaded)
+else if (loans is null)
 {
     <p class="loading" role="status">Yükleniyor...</p>
 }
-else if (Library.Loans.Count == 0)
+else if (loans.Count == 0)
 {
     <div class="empty">
         <p>Henüz ödünç kaydınız yok.</p>
@@ -38,105 +36,70 @@ else
         </div>
     }
 
-    @* Filtre sadece profil varsa anlamlı: "benim" e-postası profildeki e-posta. *@
-    @if (Profiles.Profile is not null)
-    {
-        <div class="filter" role="group" aria-label="Kayıtları filtrele">
-            <button type="button" class="filter-option filter-all @(onlyMine ? "" : "selected")"
-                    aria-pressed="@(onlyMine ? "false" : "true")" @onclick="() => onlyMine = false">
-                Tüm kayıtlar
-            </button>
-            <button type="button" class="filter-option filter-mine @(onlyMine ? "selected" : "")"
-                    aria-pressed="@(onlyMine ? "true" : "false")" @onclick="() => onlyMine = true">
-                Sadece benim kayıtlarım
-            </button>
-        </div>
-    }
+    <LoanSummary Loans="loans" Today="Today" />
 
-    @if (VisibleLoans.Count == 0)
-    {
-        <p class="filter-empty">Bu e-postayla alınmış kayıt yok.</p>
-    }
-    else
-    {
-        @* Özet, filtre uygulanmış listeyi sayar: "Sadece benim kayıtlarım" seçiliyse sadece onlar. *@
-        <LoanSummary Loans="VisibleLoans" Today="Today" />
-
-        <section class="loan-section current" aria-labelledby="current-heading">
-            <h2 id="current-heading">Güncel kayıtlar</h2>
-            @if (CurrentLoans.Count == 0)
-            {
-                <p class="section-empty">Şu an iade etmeniz gereken bir kitap yok. <a href="books">Kitaplara göz atın.</a></p>
-            }
-            else
-            {
-                <ul class="loan-list">
-                    @foreach (var loan in CurrentLoans)
-                    {
-                        <li @key="loan.Code">
-                            <LoanStatus Loan="loan" BookTitle="@TitleOf(loan)" Today="Today"
-                                        OnExtend="ExtendAsync" OnReturn="ReturnAsync" />
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
-
-        @if (PastLoans.Count > 0)
+    <section class="loan-section current" aria-labelledby="current-heading">
+        <h2 id="current-heading">Güncel kayıtlar</h2>
+        @if (CurrentLoans.Count == 0)
         {
-            <section class="loan-section history" aria-labelledby="history-heading">
-                <h2 id="history-heading">Geçmiş</h2>
-                <ul class="loan-list">
-                    @foreach (var loan in PastLoans)
-                    {
-                        <li @key="loan.Code">
-                            <LoanStatus Loan="loan" BookTitle="@TitleOf(loan)" Today="Today" />
-                        </li>
-                    }
-                </ul>
-            </section>
+            <p class="section-empty">Şu an iade etmeniz gereken bir kitap yok. <a href="books">Kitaplara göz atın.</a></p>
         }
+        else
+        {
+            <ul class="loan-list">
+                @foreach (var loan in CurrentLoans)
+                {
+                    <li @key="loan.Code">
+                        <LoanStatus Loan="loan" Today="Today" DetailHref="@DetailHref(loan)" OnExtend="ExtendAsync" />
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    @if (PastLoans.Count > 0)
+    {
+        <section class="loan-section history" aria-labelledby="history-heading">
+            <h2 id="history-heading">Geçmiş</h2>
+            <ul class="loan-list">
+                @foreach (var loan in PastLoans)
+                {
+                    <li @key="loan.Code">
+                        <LoanStatus Loan="loan" Today="Today" DetailHref="@DetailHref(loan)" />
+                    </li>
+                }
+            </ul>
+        </section>
     }
 }
 
 @code {
-    private bool loaded;
+    // Yüklenene kadar null. Servis sadece oturumdaki üyenin kayıtlarını döndürür.
+    private IReadOnlyList<LoanView>? loans;
     private string? errorMessage;
     private OperationResult? feedback;
 
-    private bool onlyMine;
-
     private DateTime Today => Time.GetLocalNow().Date;
 
-    // "Sadece benim kayıtlarım" seçiliyse profildeki e-postayla alınmış kayıtlar.
-    // E-posta büyük/küçük harf duyarsız karşılaştırılır: AYSE@ornek.com ile ayse@ornek.com aynı adres.
-    private List<Loan> VisibleLoans => onlyMine && Profiles.Profile is { } profile
-        ? Library.Loans
-            .Where(l => string.Equals(l.Member?.Email?.Trim(), profile.Email.Trim(), StringComparison.OrdinalIgnoreCase))
-            .ToList()
-        : Library.Loans.ToList();
-
     // Teslim tarihi en yakın olan (ve gecikmiş olan) en üstte.
-    private List<Loan> CurrentLoans => VisibleLoans
+    private List<LoanView> CurrentLoans => loans!
         .Where(l => l.ReturnedAt is null)
         .OrderBy(l => l.DueAt)
         .ToList();
 
     // En son iade edilen en üstte.
-    private List<Loan> PastLoans => VisibleLoans
+    private List<LoanView> PastLoans => loans!
         .Where(l => l.ReturnedAt is not null)
         .OrderByDescending(l => l.ReturnedAt)
         .ToList();
 
+    private static string DetailHref(LoanView loan) => $"my-loans/{loan.Code}";
+
     protected override async Task OnInitializedAsync()
     {
-        Library.OnChange += HandleStateChanged;
-
         try
         {
-            await Library.InitializeAsync();
-            await Profiles.InitializeAsync();
-            loaded = true;
+            loans = await LoanService.GetMyLoansAsync();
         }
         catch (Exception)
         {
@@ -144,25 +107,16 @@ else
         }
     }
 
-    private string TitleOf(Loan loan) =>
-        Library.Books.FirstOrDefault(b => b.Id == loan.BookId)?.Title ?? $"Bilinmeyen kitap ({loan.BookId})";
-
-    private async Task ExtendAsync(string loanId)
+    private async Task ExtendAsync(string code)
     {
-        feedback = await Library.ExtendAsync(loanId);
+        feedback = await LoanService.ExtendAsync(code);
         Toasts.Show(feedback);
+        // Reddedilse de liste yenilenir: kayıt bu arada başka bir yerde değişmiş olabilir.
+        loans = await LoanService.GetMyLoansAsync();
         focusFeedback = true;
     }
 
-    private async Task ReturnAsync(string loanId)
-    {
-        feedback = await Library.ReturnAsync(loanId);
-        Toasts.Show(feedback);
-        focusFeedback = true;
-    }
-
-    // İade edilen kart Geçmiş'e taşınıyor, uzatılan kartın butonu pasif oluyor; iki durumda da
-    // odaklanan buton kayboluyor ve odak sayfanın başına düşüyordu. Odak mesaja taşınır.
+    // Uzatılan kartın butonu pasif olunca odak sayfanın başına düşüyordu. Odak mesaja taşınır.
     private ElementReference feedbackBox;
     private bool focusFeedback;
 
@@ -173,13 +127,5 @@ else
             focusFeedback = false;
             await feedbackBox.FocusAsync();
         }
-    }
-
-    // OnChange başka bir bileşenden de tetiklenebilir; InvokeAsync çizimi Blazor'un kendi akışına alır.
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
-
-    public void Dispose()
-    {
-        Library.OnChange -= HandleStateChanged;
     }
 }

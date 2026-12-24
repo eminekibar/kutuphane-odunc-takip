@@ -15,6 +15,7 @@ public abstract class E2ETest : IAsyncLifetime
 
     // Örnek verideki deneme hesapları (KutuphaneOdunc/Data/SeedData.cs ile aynı değerler).
     protected const string UyeEposta = "uye1@kutuphane.test";
+    protected const string Uye2Eposta = "uye2@kutuphane.test";
     protected const string GorevliEposta = "gorevli@kutuphane.test";
     protected const string DenemeSifresi = "Kutuphane1!";
 

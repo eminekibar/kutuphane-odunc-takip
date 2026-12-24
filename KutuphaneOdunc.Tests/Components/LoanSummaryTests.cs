@@ -8,16 +8,10 @@ public class LoanSummaryTests : BunitContext
 {
     private static readonly DateTime Bugun = new(2026, 11, 10);
 
-    private static Loan Kayit(string kod, DateTime teslim, DateTime? iade = null) => new()
-    {
-        Code = kod,
-        BookId = "B001",
-        BorrowedAt = teslim.AddDays(-14),
-        DueAt = teslim,
-        ReturnedAt = iade
-    };
+    private static LoanView Kayit(string kod, DateTime teslim, DateTime? iade = null) => new(
+        kod, "B001", "Kitap", "Ayşe Yılmaz", "ayse@ornek.com", teslim.AddDays(-14), teslim, false, iade);
 
-    private IRenderedComponent<LoanSummary> Ciz(params Loan[] kayitlar) =>
+    private IRenderedComponent<LoanSummary> Ciz(params LoanView[] kayitlar) =>
         Render<LoanSummary>(p => p
             .Add(x => x.Loans, kayitlar)
             .Add(x => x.Today, Bugun));

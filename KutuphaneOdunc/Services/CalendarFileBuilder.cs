@@ -10,10 +10,10 @@ public static class CalendarFileBuilder
 {
     private const string LineBreak = "\r\n";
 
-    public static string FileName(Loan loan) => $"{loan.Code}.ics";
+    public static string FileName(LoanView loan) => $"{loan.Code}.ics";
 
     // now: dosyanın oluşturulma anı (DTSTAMP). UTC değilse UTC'ye çevrilir.
-    public static string Build(Loan loan, string bookTitle, DateTime now)
+    public static string Build(LoanView loan, DateTime now)
     {
         var stamp = now.Kind == DateTimeKind.Local ? now.ToUniversalTime() : now;
 
@@ -30,7 +30,7 @@ public static class CalendarFileBuilder
             // Tüm gün etkinliği: başlangıç teslim günü, bitiş ertesi gün (bitiş günü etkinliğe dahil değil).
             $"DTSTART;VALUE=DATE:{Date(loan.DueAt)}",
             $"DTEND;VALUE=DATE:{Date(loan.DueAt.AddDays(1))}",
-            $"SUMMARY:{Escape($"Kitap iadesi: {bookTitle}")}",
+            $"SUMMARY:{Escape($"Kitap iadesi: {loan.BookTitle}")}",
             $"DESCRIPTION:{Escape($"Ödünç kodu: {loan.Code}")}",
             "END:VEVENT",
             "END:VCALENDAR"
