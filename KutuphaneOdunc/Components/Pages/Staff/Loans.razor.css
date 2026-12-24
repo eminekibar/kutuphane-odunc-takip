@@ -1,0 +1,66 @@
+h1 {
+    margin-bottom: 0.25rem;
+}
+
+.lead-text {
+    margin-bottom: 1.25rem;
+    color: var(--renk-yazi-soluk);
+}
+
+.views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.count {
+    display: inline-block;
+    min-width: 1.4rem;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.4rem;
+    color: #FFFFFF;
+    background-color: var(--renk-tehlike);
+    border-radius: 999px;
+}
+
+.feedback {
+    max-width: 720px;
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.filter {
+    flex: 0 1 200px;
+}
+
+    .filter.search {
+        flex: 1 1 260px;
+        max-width: 420px;
+    }
+
+    .filter label {
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+.loading {
+    padding: 2rem 0;
+    color: var(--renk-yazi-soluk);
+}
+
+.result-count {
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+    color: var(--renk-yazi-soluk);
+}

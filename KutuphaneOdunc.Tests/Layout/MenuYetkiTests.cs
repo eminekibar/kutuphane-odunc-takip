@@ -13,6 +13,7 @@ namespace KutuphaneOdunc.Tests.Layout;
 public class MenuYetkiTests : BunitContext
 {
     private readonly BunitAuthorizationContext _auth;
+    private readonly FakeLoanService _odunc = new();
 
     public MenuYetkiTests()
     {
@@ -21,6 +22,8 @@ public class MenuYetkiTests : BunitContext
         Services.AddSingleton<IBookService>(new FakeBookService([]));
         Services.AddSingleton(TimeProvider.System);
         Services.AddScoped<LibraryState>();
+        Services.AddSingleton<ILoanService>(_odunc);
+        Services.AddScoped<ICurrentUser, CurrentUser>();
         _auth = AddAuthorization();
     }
 
@@ -103,5 +106,44 @@ public class MenuYetkiTests : BunitContext
         var dugme = cut.Find(".navbar-toggler");
         Assert.Equal("checkbox", dugme.GetAttribute("type"));
         Assert.Equal("Menüyü aç/kapat", dugme.GetAttribute("aria-label"));
+    }
+
+    // #85: görevli menüsünde gecikmiş kayıt sayısı
+
+    private void Kayit(string kod, int teslimeKalanGun, bool iade = false)
+    {
+        var teslim = _odunc.Bugun.AddDays(teslimeKalanGun);
+        _odunc.Kayitlar.Add(new LoanView(kod, "B001", "Kitap", "Deniz Yılmaz", "uye1@kutuphane.test",
+            teslim.AddDays(-14), teslim, IsExtended: false, iade ? teslim : null));
+    }
+
+    private static AngleSharp.Dom.IElement? GorevliRozeti(IRenderedComponent<NavMenu> cut) =>
+        cut.FindAll("nav a[href='staff/loans'] .loan-badge").SingleOrDefault();
+
+    [Fact]
+    public void Gorevli_menusunde_gecikmis_kayit_sayisi_gorunmeli()
+    {
+        Kayit("LIB-2026-101", teslimeKalanGun: -6);
+        Kayit("LIB-2026-102", teslimeKalanGun: -1);
+        Kayit("LIB-2026-103", teslimeKalanGun: 5);
+        Kayit("LIB-2026-104", teslimeKalanGun: -10, iade: true);
+        GirisYap("Selin Kaya", Roles.Staff);
+
+        var cut = Render<NavMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal("2", GorevliRozeti(cut)?.TextContent));
+        Assert.Contains("overdue", GorevliRozeti(cut)!.ClassList);
+        Assert.Contains("(2 gecikmiş kayıt)", cut.Find("nav a[href='staff/loans']").TextContent);
+    }
+
+    [Fact]
+    public void Gecikmis_kayit_yoksa_gorevli_rozeti_olmamali()
+    {
+        Kayit("LIB-2026-103", teslimeKalanGun: 5);
+        GirisYap("Selin Kaya", Roles.Staff);
+
+        var cut = Render<NavMenu>();
+
+        Assert.Null(GorevliRozeti(cut));
     }
 }

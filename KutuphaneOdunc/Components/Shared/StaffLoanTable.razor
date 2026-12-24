@@ -1,0 +1,183 @@
+@* Görevlinin ödünç kayıtları tablosu (#85). Masaüstünde tablo, dar ekranda her satır bir kart.
+   İade butonuna basınca aynı satırda onay sorulur; Evet denince kayıt kodu OnReturn ile sayfaya bildirilir,
+   iadeyi sayfa ILoanService.ReturnAsync ile yapar. *@
+@if (Loans.Count == 0)
+{
+    <p class="empty">@EmptyText</p>
+}
+else
+{
+    @* data-label: telefonda tablo kartlara dönüşünce sütun adı her değerin yanında CSS ile gösteriliyor. *@
+    <table class="staff-loans">
+        <caption class="visually-hidden">@Caption</caption>
+        <thead>
+            <tr>
+                <th scope="col">Kod</th>
+                <th scope="col">Kitap</th>
+                <th scope="col">Üye</th>
+                <th scope="col">Son teslim</th>
+                <th scope="col">Durum</th>
+                <th scope="col"><span class="visually-hidden">İşlem</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var loan in Loans)
+            {
+                var state = LoanRules.GetState(loan.Dates, Today);
+                <tr @key="loan.Code" class="loan-row @StateClass(state)">
+                    <td data-label="Kod" class="code">@loan.Code</td>
+                    <td data-label="Kitap" class="book-title">@loan.BookTitle</td>
+                    <td data-label="Üye" class="member">
+                        @* Tek kutu: kart görünümünde hücre flex, ad ve e-posta alt alta kalsın. *@
+                        <div class="member-info">
+                            <span class="member-name">@loan.MemberName</span>
+                            <span class="member-email">@loan.MemberEmail</span>
+                        </div>
+                    </td>
+                    <td data-label="Son teslim" class="due">@loan.DueAt.ToString(DateFormat)</td>
+                    <td data-label="Durum" class="state">
+                        <div class="state-info">
+                            @if (state == LoanState.Returned)
+                            {
+                                <span class="state-text">İade edildi</span>
+                                <span class="returned-at">@loan.ReturnedAt?.ToString(DateFormat)</span>
+                            }
+                            else if (state == LoanState.Overdue)
+                            {
+                                <span class="state-text">Gecikmiş</span>
+                                @if (ShowOverdueDays)
+                                {
+                                    <span class="overdue-days">@OverdueDays(loan) gün gecikti</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="state-text">Aktif</span>
+                            }
+                        </div>
+                    </td>
+                    <td class="action">
+                        @if (state != LoanState.Returned)
+                        {
+                            @if (confirmingCode == loan.Code)
+                            {
+                                @* tabindex="-1": soru Tab sırasına girmez ama açılınca odak buraya taşınır. *@
+                                <div @ref="confirmBox" tabindex="-1" class="confirm" role="group"
+                                     aria-labelledby="@($"confirm-{loan.Code}")">
+                                    <p id="@($"confirm-{loan.Code}")" class="confirm-text">
+                                        @loan.Code kodlu kaydın iadesini onaylıyor musunuz?
+                                    </p>
+                                    <div class="confirm-buttons">
+                                        <button type="button" class="btn btn-primary confirm-yes" disabled="@busy"
+                                                @onclick="() => ConfirmAsync(loan.Code)">
+                                            @(busy ? "İşleniyor…" : "Evet")
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary confirm-no" disabled="@busy"
+                                                @onclick="Cancel">
+                                            Vazgeç
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <button @ref="returnButtons[loan.Code]" type="button" class="btn btn-outline-primary return-button"
+                                        aria-label="@($"İadeyi onayla: {loan.Code}, {loan.BookTitle}")"
+                                        disabled="@busy" @onclick="() => Ask(loan.Code)">
+                                    İadeyi onayla
+                                </button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private const string DateFormat = "dd.MM.yyyy";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<LoanView> Loans { get; set; } = [];
+
+    // Durum ve gecikme günü bu tarihe göre hesaplanır (TimeProvider'dan, testte sabit).
+    [Parameter, EditorRequired]
+    public DateTime Today { get; set; }
+
+    [Parameter]
+    public bool ShowOverdueDays { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnReturn { get; set; }
+
+    [Parameter]
+    public string Caption { get; set; } = "Ödünç kayıtları";
+
+    [Parameter]
+    public string EmptyText { get; set; } = "Kayıt bulunamadı.";
+
+    // Onay sorusu açık olan kaydın kodu; aynı anda tek satırda soru açık olur.
+    private string? confirmingCode;
+    private bool busy;
+
+    private ElementReference confirmBox;
+    private readonly Dictionary<string, ElementReference> returnButtons = new();
+    private bool focusConfirm;
+    private string? focusButtonCode;
+
+    // Son teslim günü geçtiyse kaç gün geçtiği. RemainingDays gecikmede eksi döner.
+    private int OverdueDays(LoanView loan) => -LoanRules.RemainingDays(loan.Dates, Today);
+
+    private static string StateClass(LoanState state) => state switch
+    {
+        LoanState.Overdue => "overdue",
+        LoanState.Returned => "returned",
+        _ => "active"
+    };
+
+    private void Ask(string code)
+    {
+        confirmingCode = code;
+        focusConfirm = true;
+    }
+
+    private void Cancel()
+    {
+        focusButtonCode = confirmingCode;
+        confirmingCode = null;
+    }
+
+    private async Task ConfirmAsync(string code)
+    {
+        if (busy)
+            return;
+
+        busy = true;
+        try
+        {
+            await OnReturn.InvokeAsync(code);
+        }
+        finally
+        {
+            busy = false;
+            confirmingCode = null;
+        }
+    }
+
+    // Soru açılınca odak soruya, Vazgeç'ten sonra aynı satırın butonuna döner (klavye kullanıcısı yerini kaybetmesin).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusConfirm)
+        {
+            focusConfirm = false;
+            await confirmBox.FocusAsync();
+        }
+
+        if (focusButtonCode is not null && returnButtons.TryGetValue(focusButtonCode, out var button))
+        {
+            focusButtonCode = null;
+            await button.FocusAsync();
+        }
+    }
+}

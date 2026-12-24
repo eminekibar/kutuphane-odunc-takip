@@ -17,6 +17,7 @@ public class LayoutTests : BunitContext
     private static readonly DateTime Bugun = new(2026, 11, 10);
 
     private readonly FakeLocalStorage _storage = new();
+    private readonly FakeLoanService _odunc = new();
 
     // Menüdeki profil alanı (ProfileBadge, #40) ProfileService, ödünç rozeti (#45) LibraryState kullanıyor.
     public LayoutTests()
@@ -31,6 +32,8 @@ public class LayoutTests : BunitContext
         }));
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Bugun));
         Services.AddScoped<LibraryState>();
+        Services.AddSingleton<ILoanService>(_odunc);
+        Services.AddScoped<ICurrentUser, CurrentUser>();
 
         // Ödünç Kayıtlarım linki ve rozet sadece üyeye görünüyor; testler üye oturumuyla başlıyor.
         // Rol testleri oturumu kendileri değiştiriyor (bkz. MenuYetkiTests).

@@ -1,0 +1,181 @@
+.empty {
+    padding: 1rem 0;
+    color: var(--renk-yazi-soluk);
+}
+
+.staff-loans {
+    width: 100%;
+    background-color: #FFFFFF;
+    border: 1px solid var(--renk-kenar);
+}
+
+    .staff-loans th,
+    .staff-loans td {
+        padding: 0.625rem 0.75rem;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--renk-kenar);
+    }
+
+    .staff-loans th {
+        font-size: 0.875rem;
+        color: var(--renk-yazi-soluk);
+        white-space: nowrap;
+    }
+
+.code {
+    font-family: var(--bs-font-monospace);
+    white-space: nowrap;
+}
+
+.book-title {
+    font-weight: 600;
+}
+
+.member-name,
+.member-info {
+    min-width: 0;
+}
+
+.member-email {
+    display: block;
+}
+
+.member-info {
+    min-width: 0;
+}
+
+.member-email {
+    font-size: 0.875rem;
+    color: var(--renk-yazi-soluk);
+    overflow-wrap: anywhere;
+}
+
+.due {
+    white-space: nowrap;
+}
+
+.state-text {
+    font-weight: 600;
+    color: var(--renk-basari);
+}
+
+.overdue .state-text,
+.overdue-days {
+    color: var(--renk-tehlike);
+}
+
+.returned .state-text {
+    color: var(--renk-yazi-soluk);
+}
+
+.overdue-days,
+.returned-at {
+    display: block;
+    font-size: 0.875rem;
+}
+
+.returned-at {
+    color: var(--renk-yazi-soluk);
+}
+
+.action {
+    text-align: right;
+}
+
+.return-button {
+    white-space: nowrap;
+}
+
+.confirm {
+    max-width: 260px;
+    margin-left: auto;
+    text-align: left;
+}
+
+    .confirm:focus {
+        outline: 2px solid var(--renk-ana);
+        outline-offset: 4px;
+    }
+
+.confirm-text {
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.confirm-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Altı sütunlu tablo yan menüyle birlikte ancak 1200px'ten sonra rahat sığıyor. Daha dar ekranda her satır bir kart:
+   sütun başlıkları gizlenir, adları data-label'dan her değerin yanına yazılır. */
+@media (max-width: 1199.98px) {
+    .staff-loans,
+    .staff-loans tbody {
+        display: block;
+        background-color: transparent;
+        border: 0;
+    }
+
+        /* Tablette kartlar yan yana; telefonda tek sütun. */
+        .staff-loans tbody {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        .staff-loans thead {
+            display: none;
+        }
+
+        .staff-loans .loan-row {
+            display: block;
+            padding: 1rem;
+            background-color: #FFFFFF;
+            border: 1px solid var(--renk-kenar);
+            border-left: 6px solid var(--renk-basari);
+            border-radius: 8px;
+        }
+
+            .staff-loans .loan-row.overdue {
+                border-left-color: var(--renk-tehlike);
+            }
+
+            .staff-loans .loan-row.returned {
+                border-left-color: var(--renk-yazi-soluk);
+            }
+
+        .staff-loans td {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.25rem 0;
+            border: 0;
+            text-align: right;
+        }
+
+            .staff-loans td[data-label]::before {
+                content: attr(data-label);
+                flex-shrink: 0;
+                font-weight: 600;
+                text-align: left;
+                color: var(--renk-yazi-soluk);
+            }
+
+            .staff-loans td.action {
+                display: block;
+                margin-top: 0.5rem;
+            }
+
+        .return-button {
+            width: 100%;
+        }
+
+        .confirm {
+            max-width: none;
+        }
+
+        .confirm-buttons .btn {
+            flex: 1 1 0;
+        }
+}
