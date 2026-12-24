@@ -2,6 +2,8 @@
 @inject LibraryState Library
 @inject TimeProvider Time
 @inject NavigationManager Navigation
+@inject ILoanService LoanService
+@inject ICurrentUser SignedInUser
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -40,6 +42,11 @@
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="staff/loans">
                     <span class="bi bi-clipboard-nav-menu" aria-hidden="true"></span> Ödünç Yönetimi
+                    @if (staffOverdueCount > 0)
+                    {
+                        <span class="loan-badge overdue" aria-hidden="true">@staffOverdueCount</span>
+                        <span class="visually-hidden">(@staffOverdueCount gecikmiş kayıt)</span>
+                    }
                 </NavLink>
             </div>
             <div class="nav-item px-3">
@@ -107,6 +114,25 @@
         ? $"({OpenCount} iade edilmemiş kayıt, {OverdueCount} gecikmiş)"
         : $"({OpenCount} iade edilmemiş kayıt)";
 
+    // Görevli rozeti: gecikmiş kayıt sayısı (#85). Menü açılınca ve her sayfa değişiminde veritabanından okunur.
+    // İade aynı sayfada yapılınca sayı bir sonraki sayfa değişiminde güncellenir; anında güncelleme #87'deki LoanNotifier'la.
+    private int staffOverdueCount;
+
+    private async Task LoadStaffBadgeAsync()
+    {
+        try
+        {
+            staffOverdueCount = await SignedInUser.IsInRoleAsync(Roles.Staff)
+                ? (await LoanService.GetOverdueLoansAsync()).Count
+                : 0;
+        }
+        catch (Exception)
+        {
+            // Sayı okunamazsa menü rozetsiz kalır; sayfa kendi hata mesajını gösterir.
+            staffOverdueCount = 0;
+        }
+    }
+
     // Giriş yapınca kullanıcı bulunduğu sayfaya geri dönsün. Hesap sayfalarındayken (ör. kayıt sayfası) kitaplara döner.
     private string LoginHref
     {
@@ -128,6 +154,8 @@
         Library.OnChange += HandleStateChanged;
         Navigation.LocationChanged += HandleLocationChanged;
 
+        await LoadStaffBadgeAsync();
+
         // Statik render'da tarayıcıyla bağlantı olmadığı için kayıtlar (localStorage) okunamaz; menü rozetsiz kalır.
         if (HttpContext is not null)
             return;
@@ -146,8 +174,12 @@
     // OnChange başka bir bileşenden tetikleniyor; InvokeAsync çizimi Blazor'un kendi akışına alır.
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 
-    // Sayfa değişince giriş linkindeki dönüş adresi güncellensin.
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    // Sayfa değişince giriş linkindeki dönüş adresi ve görevli rozeti güncellensin.
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(async () =>
+    {
+        await LoadStaffBadgeAsync();
+        StateHasChanged();
+    });
 
     public void Dispose()
     {

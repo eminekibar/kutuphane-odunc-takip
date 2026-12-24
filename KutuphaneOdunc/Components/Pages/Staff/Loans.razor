@@ -1,9 +1,149 @@
 @page "/staff/loans"
 @attribute [Authorize(Roles = Roles.Staff)]
-
-@* Yer tutucu: menü linki ve yetki kontrolü bu kartta (#80) kuruldu. Sayfanın kendisi #85'te yazılacak. *@
+@inject ILoanService LoanService
+@inject TimeProvider Time
+@inject ToastService Toasts
 
 <PageTitle>Ödünç Yönetimi - Kütüphane Ödünç Takip</PageTitle>
 
 <h1>Ödünç Yönetimi</h1>
-<p>Bu sayfa hazırlanıyor.</p>
+<p class="lead-text">Teslim aldığınız kitabın iadesini buradan onaylayın. Gecikmiş kayıtlar ilk sekmede.</p>
+
+@* İki görünüm arasında geçiş. Sekme yerine basılı/basılı değil düğmeler: ikisi de sayfa içinde listeyi değiştiriyor. *@
+<div class="views" role="group" aria-label="Görünüm">
+    <button type="button" class="btn @(view == View.Overdue ? "btn-primary" : "btn-outline-primary") view-overdue"
+            aria-pressed="@(view == View.Overdue ? "true" : "false")" @onclick="() => ShowAsync(View.Overdue)">
+        Gecikenler
+        @if (overdueCount > 0)
+        {
+            <span class="count">@overdueCount</span>
+        }
+    </button>
+    <button type="button" class="btn @(view == View.All ? "btn-primary" : "btn-outline-primary") view-all"
+            aria-pressed="@(view == View.All ? "true" : "false")" @onclick="() => ShowAsync(View.All)">
+        Bütün kayıtlar
+    </button>
+</div>
+
+@if (feedback is not null)
+{
+    @* tabindex="-1": kutu Tab sırasına girmez ama koddan odaklanabilir. *@
+    <div @ref="feedbackBox" tabindex="-1"
+         class="alert @(feedback.Success ? "alert-success" : "alert-danger") feedback"
+         role="@(feedback.Success ? "status" : "alert")">
+        @feedback.Message
+    </div>
+}
+
+@if (view == View.All)
+{
+    <div class="filters">
+        <div class="filter">
+            <label for="loan-state">Durum</label>
+            <select id="loan-state" class="form-select" @bind="stateFilter" @bind:after="LoadAsync">
+                <option value="">Tümü</option>
+                <option value="@LoanState.Active">Aktif</option>
+                <option value="@LoanState.Overdue">Gecikmiş</option>
+                <option value="@LoanState.Returned">İade edildi</option>
+            </select>
+        </div>
+        <div class="filter search">
+            <label for="loan-search">Kod, kitap adı veya üye adı</label>
+            <input id="loan-search" type="search" class="form-control" placeholder="Örn. LIB-2026-101, Deniz"
+                   @bind="searchText" @bind:event="oninput" @bind:after="LoadAsync" />
+        </div>
+    </div>
+}
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (loans is null)
+{
+    <p class="loading" role="status">Yükleniyor...</p>
+}
+else
+{
+    <p class="result-count" aria-live="polite">@loans.Count kayıt listeleniyor</p>
+
+    @if (view == View.Overdue)
+    {
+        <StaffLoanTable Loans="loans" Today="Today" ShowOverdueDays="true" OnReturn="ReturnAsync"
+                        Caption="Gecikmiş kayıtlar (en çok geciken üstte)" EmptyText="Gecikmiş kayıt yok." />
+    }
+    else
+    {
+        <StaffLoanTable Loans="loans" Today="Today" OnReturn="ReturnAsync"
+                        Caption="Bütün ödünç kayıtları" EmptyText="Aramaya uyan kayıt yok." />
+    }
+}
+
+@code {
+    private enum View { Overdue, All }
+
+    private View view = View.Overdue;
+    private IReadOnlyList<LoanView>? loans;
+    private int overdueCount;
+    private string? errorMessage;
+    private OperationResult? feedback;
+
+    // "Bütün kayıtlar" görünümünün süzgeçleri. Boş durum: hepsi.
+    private LoanState? stateFilter;
+    private string searchText = "";
+
+    private DateTime Today => Time.GetLocalNow().Date;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task ShowAsync(View selected)
+    {
+        if (view == selected)
+            return;
+
+        view = selected;
+        feedback = null;
+        await LoadAsync();
+    }
+
+    // Servis rolü içeride yeniden kontrol eder; görevli olmayana boş liste döner.
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var overdue = await LoanService.GetOverdueLoansAsync();
+            overdueCount = overdue.Count;
+            loans = view == View.Overdue
+                ? overdue
+                : await LoanService.GetAllLoansAsync(stateFilter, searchText);
+            errorMessage = null;
+        }
+        catch (Exception)
+        {
+            errorMessage = "Ödünç kayıtları yüklenemedi. Sayfayı yenileyip tekrar deneyin.";
+        }
+    }
+
+    // Başarısız olsa da liste yenilenir: kayıt bu arada başka bir görevli tarafından iade edilmiş olabilir
+    // ("zaten iade edilmiş; kopya sayısı değişmedi", #82).
+    private async Task ReturnAsync(string code)
+    {
+        feedback = await LoanService.ReturnAsync(code);
+        Toasts.Show(feedback);
+        await LoadAsync();
+        focusFeedback = true;
+    }
+
+    // İade edilen satır listeden kalkınca odak kayboluyordu; odak sonuca taşınır.
+    private ElementReference feedbackBox;
+    private bool focusFeedback;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusFeedback)
+        {
+            focusFeedback = false;
+            await feedbackBox.FocusAsync();
+        }
+    }
+}
