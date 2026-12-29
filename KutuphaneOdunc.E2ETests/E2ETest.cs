@@ -4,14 +4,13 @@ using static Microsoft.Playwright.Assertions;
 namespace KutuphaneOdunc.E2ETests;
 
 // Bütün uçtan uca test sınıflarının ortak tabanı.
-// Her test kendi tarayıcı bağlamıyla (context) başlar; localStorage boştur, testler birbirini etkilemez.
+// Her test kendi tarayıcı bağlamıyla (context) başlar; testler birbirinin oturumunu görmez.
 // Testler varsayılan olarak uye1 hesabıyla giriş yapmış başlar (Hesap özelliği); giriş yapmamış
 // kullanıcıyı ya da görevliyi deneyen sınıflar Hesap'ı değiştirir.
 [Collection(AppCollection.Name)]
 public abstract class E2ETest : IAsyncLifetime
 {
     protected const string Ad = "Ayşe Yılmaz";
-    protected const string Eposta = "ayse@ornek.com";
 
     // Örnek verideki deneme hesapları (KutuphaneOdunc/Data/SeedData.cs ile aynı değerler).
     protected const string UyeEposta = "uye1@kutuphane.test";
@@ -184,13 +183,6 @@ public abstract class E2ETest : IAsyncLifetime
         // ilk çizim yapıldığında görünür; görününce sayfa etkileşime hazırdır.
         await Expect(page.Locator(".page")).ToBeVisibleAsync();
         await Expect(page.Locator(".loading")).ToHaveCountAsync(0); // sayfaların "Yükleniyor..." yazısı
-    }
-
-    // localStorage'ı değiştiren bir JavaScript çalıştırır ve sayfayı yeniler (uygulama veriyi açılışta okuyor).
-    protected async Task DepolamayiDegistirAsync(string script)
-    {
-        await Page.EvaluateAsync(script);
-        await YenileAsync();
     }
 
     protected ILocator KitapKarti(string baslik) =>

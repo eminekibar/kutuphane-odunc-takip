@@ -25,6 +25,7 @@ public class BookDetailPageTests : BunitContext
 
     private readonly FakeLoanService _odunc = new();
     private readonly FakeCurrentUser _kullanici = new();
+    private readonly LoanNotifier _haberci = new();
     private readonly ApplicationUser _uye = Uye("Deniz Yılmaz", "uye1@kutuphane.test");
 
     public BookDetailPageTests()
@@ -33,6 +34,7 @@ public class BookDetailPageTests : BunitContext
         Services.AddSingleton<ILoanService>(_odunc);
         Services.AddSingleton<ICurrentUser>(_kullanici);
         Services.AddScoped<ToastService>();
+        Services.AddSingleton(_haberci);
 
         _kullanici.GirisYap(_uye, Roles.Member);
         _odunc.Odunc = OduncAl;
@@ -211,6 +213,19 @@ public class BookDetailPageTests : BunitContext
         cut.WaitForAssertion(() => Assert.Single(toasts.Messages));
         Assert.Equal(ToastKind.Success, toasts.Messages[0].Kind);
         Assert.Equal("Kitap ödünç alındı. Ödünç kodunuz: LIB-2026-105", toasts.Messages[0].Text);
+    }
+
+    [Fact]
+    public void Odunc_alininca_menuye_haber_verilmeli()
+    {
+        var haber = 0;
+        _haberci.Changed += () => haber++;
+        var cut = SayfayiAc("B001");
+
+        cut.Find(".borrow-button").Click();
+        FormuOnaylaVeGonder(cut);
+
+        cut.WaitForAssertion(() => Assert.Equal(1, haber));
     }
 
     // Form açıkken son kopya başka bir üye tarafından alındı: servis reddeder, sayfa güncel sayıyı gösterir.

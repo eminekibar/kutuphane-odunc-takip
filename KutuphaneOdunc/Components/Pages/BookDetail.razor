@@ -3,6 +3,7 @@
 @inject ILoanService Loans
 @inject ICurrentUser CurrentUser
 @inject ToastService Toasts
+@inject LoanNotifier Notifier
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
@@ -169,6 +170,7 @@ else
     {
         result = await Loans.BorrowAsync(book!.Id, form);
         Toasts.Show(result);
+        Notifier.Notify();
         showForm = false;
         focusResult = true;
 

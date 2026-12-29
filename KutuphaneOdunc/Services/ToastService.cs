@@ -35,7 +35,7 @@ public class ToastService
         return toast;
     }
 
-    // LibraryState işlemlerinin sonucunu doğrudan bildirime çevirir: başarı yeşil, kural ihlali kırmızı.
+    // Servis işlemlerinin sonucunu doğrudan bildirime çevirir: başarı yeşil, kural ihlali kırmızı.
     public ToastMessage Show(OperationResult result) =>
         Show(result.Message, result.Success ? ToastKind.Success : ToastKind.Error);
 

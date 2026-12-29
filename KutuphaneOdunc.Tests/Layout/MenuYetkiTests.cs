@@ -17,11 +17,8 @@ public class MenuYetkiTests : BunitContext
 
     public MenuYetkiTests()
     {
-        Services.AddSingleton<ILocalStorageService>(new FakeLocalStorage());
-        Services.AddScoped<ProfileService>();
-        Services.AddSingleton<IBookService>(new FakeBookService([]));
         Services.AddSingleton(TimeProvider.System);
-        Services.AddScoped<LibraryState>();
+        Services.AddScoped<LoanNotifier>();
         Services.AddSingleton<ILoanService>(_odunc);
         Services.AddScoped<ICurrentUser, CurrentUser>();
         _auth = AddAuthorization();
@@ -88,6 +85,7 @@ public class MenuYetkiTests : BunitContext
         var cut = Render<NavMenu>();
 
         Assert.Equal("Deniz Yılmaz", cut.Find(".nav-user .user-name").TextContent);
+        Assert.Equal("DY", cut.Find(".nav-user .avatar").TextContent);
         Assert.Contains("Account/Manage", Linkler(cut));
         Assert.DoesNotContain(Linkler(cut), l => l!.StartsWith("Account/Login"));
 
@@ -145,5 +143,19 @@ public class MenuYetkiTests : BunitContext
         var cut = Render<NavMenu>();
 
         Assert.Null(GorevliRozeti(cut));
+    }
+
+    [Fact]
+    public void Iade_haberiyle_gorevli_rozeti_guncellenmeli()
+    {
+        Kayit("LIB-2026-101", teslimeKalanGun: -6);
+        GirisYap("Selin Kaya", Roles.Staff);
+        var cut = Render<NavMenu>();
+        cut.WaitForAssertion(() => Assert.Equal("1", GorevliRozeti(cut)?.TextContent));
+
+        _odunc.Kayitlar[0] = _odunc.Kayitlar[0] with { ReturnedAt = _odunc.Bugun };
+        Services.GetRequiredService<LoanNotifier>().Notify();
+
+        cut.WaitForAssertion(() => Assert.Null(GorevliRozeti(cut)));
     }
 }

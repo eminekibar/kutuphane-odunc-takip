@@ -14,12 +14,14 @@ public class MyLoansPageTests : BunitContext
 
     private readonly FakeLoanService _servis = new();
     private readonly ToastService _toasts = new();
+    private readonly LoanNotifier _haberci = new();
 
     public MyLoansPageTests()
     {
         Services.AddSingleton<ILoanService>(_servis);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Bugun));
         Services.AddSingleton(_toasts);
+        Services.AddSingleton(_haberci);
     }
 
     private void KayitEkle(string kod, string kitap, DateTime teslim, DateTime? iade = null) =>
@@ -136,5 +138,18 @@ public class MyLoansPageTests : BunitContext
             var reference = (ElementReference)focus.Arguments[0]!;
             Assert.Equal(reference.Id, cut.Find(".feedback").GetAttribute("blazor:elementreference"));
         });
+    }
+
+    [Fact]
+    public void Uzatinca_menuye_haber_verilmeli()
+    {
+        var haber = 0;
+        _haberci.Changed += () => haber++;
+        KayitEkle("LIB-2026-101", "Kitap", teslim: Bugun.AddDays(5));
+        var cut = Render<MyLoans>();
+
+        cut.Find(".extend-button").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(1, haber));
     }
 }

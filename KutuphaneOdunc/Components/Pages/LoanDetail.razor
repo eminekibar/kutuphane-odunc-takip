@@ -5,6 +5,7 @@
 @inject ICurrentUser CurrentUser
 @inject TimeProvider Time
 @inject ToastService Toasts
+@inject LoanNotifier Notifier
 
 <PageTitle>Ödünç Kaydı - Kütüphane Ödünç Takip</PageTitle>
 
@@ -96,6 +97,7 @@ else
     {
         feedback = await LoanService.ExtendAsync(code);
         Toasts.Show(feedback);
+        Notifier.Notify();
         access = await LoanService.GetLoanAsync(code);
         focusFeedback = true;
     }

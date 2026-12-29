@@ -23,57 +23,6 @@ public class KlavyeTestleri : E2ETest
         Assert.Fail($"{hedef} elemanına {enFazla} Tab basışında ulaşılamadı.");
     }
 
-    private Task ProfilHazirlaAsync() => DepolamayiDegistirAsync(
-        "localStorage.setItem('kutuphane.profile', JSON.stringify({ FullName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com' }));");
-
-    [Fact]
-    public async Task Profil_klavyeyle_olusturulmali()
-    {
-        await GitAsync("/profile");
-
-        await TabIleGitAsync(Page.Locator("#profile-fullname"));
-        await Klavye.TypeAsync(Ad);
-        await Klavye.PressAsync("Tab");
-        await Expect(Page.Locator("#profile-email")).ToBeFocusedAsync();
-        await Klavye.TypeAsync(Eposta);
-        await Klavye.PressAsync("Enter");
-
-        // Kaydedince odak mesaja taşınıyor (#39).
-        await Expect(Page.Locator(".feedback")).ToBeFocusedAsync();
-        await Expect(Page.Locator(".feedback")).ToHaveTextAsync("Profiliniz kaydedildi.");
-        await Expect(Page.Locator(".profile-badge .name")).ToHaveTextAsync(Ad);
-    }
-
-    [Fact]
-    public async Task Profil_silme_sorusu_klavyeyle_iptal_edilip_onaylanmali()
-    {
-        await GitAsync("/books");
-        await ProfilHazirlaAsync();
-        await GitAsync("/profile");
-
-        // Sil → odak soruya taşınıyor (#39).
-        await TabIleGitAsync(Page.Locator(".delete-button"));
-        await Klavye.PressAsync("Enter");
-        await Expect(Page.Locator(".confirm")).ToBeFocusedAsync();
-
-        // Vazgeç (Boşluk ile) → soru kapanıyor, odak "Profili sil"e dönüyor.
-        await TabIleGitAsync(Page.Locator(".confirm-no"));
-        await Klavye.PressAsync("Space");
-        await Expect(Page.Locator(".confirm")).ToHaveCountAsync(0);
-        await Expect(Page.Locator(".delete-button")).ToBeFocusedAsync();
-
-        // Tekrar sil → Tab ile Evet → Enter.
-        await Klavye.PressAsync("Enter");
-        await Expect(Page.Locator(".confirm")).ToBeFocusedAsync();
-        await Klavye.PressAsync("Tab");
-        await Expect(Page.Locator(".confirm-yes")).ToBeFocusedAsync();
-        await Klavye.PressAsync("Enter");
-
-        await Expect(Page.Locator(".feedback")).ToBeFocusedAsync();
-        await Expect(Page.Locator(".feedback")).ToHaveTextAsync("Profiliniz silindi.");
-        await Expect(Page.Locator(".profile-badge .name")).ToHaveTextAsync("Profil oluştur");
-    }
-
     [Fact]
     public async Task Kitap_klavyeyle_profilden_dolu_formla_odunc_alinmali()
     {

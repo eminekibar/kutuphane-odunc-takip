@@ -25,7 +25,7 @@
     private HttpContext HttpContext { get; set; } = default!;
 
     // Ön render (prerender) kapalı: açık olsaydı OnInitializedAsync iki kez çalışır ve ilk çalışmada
-    // JS çağrıları (localStorage, dosya indirme) yapılamazdı.
+    // JS çağrıları (ör. dosya indirme) yapılamazdı.
     private static readonly IComponentRenderMode InteractiveServerWithoutPrerender =
         new InteractiveServerRenderMode(prerender: false);
 

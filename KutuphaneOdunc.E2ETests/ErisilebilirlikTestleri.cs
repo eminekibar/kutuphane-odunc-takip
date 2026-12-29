@@ -43,15 +43,6 @@ public class ErisilebilirlikTestleri : E2ETest
         Assert.Fail(mesaj.ToString());
     }
 
-    private async Task ProfilKaydetAsync()
-    {
-        await GitAsync("/profile");
-        await Page.Locator("#profile-fullname").FillAsync(Ad);
-        await Page.Locator("#profile-email").FillAsync(Eposta);
-        await Page.Locator(".save-button").ClickAsync();
-        await Expect(Page.Locator(".feedback")).ToBeVisibleAsync();
-    }
-
     [Fact]
     public async Task Kitaplar_sayfasi_WCAG_ihlali_icermemeli()
     {
@@ -109,20 +100,6 @@ public class ErisilebilirlikTestleri : E2ETest
         await Page.Locator(".save-button").ClickAsync();
         await Expect(Page.Locator(".validation-message")).ToHaveCountAsync(4);
 
-        await TaraAsync();
-    }
-
-    [Fact]
-    public async Task Profil_sayfasi_bos_dolu_ve_silme_sorusuyla_WCAG_ihlali_icermemeli()
-    {
-        await GitAsync("/profile");
-        await TaraAsync();
-
-        await ProfilKaydetAsync();
-        await TaraAsync();
-
-        await Page.Locator(".delete-button").ClickAsync();
-        await Expect(Page.Locator(".confirm")).ToBeVisibleAsync();
         await TaraAsync();
     }
 

@@ -1,5 +1,4 @@
 using KutuphaneOdunc.Models;
-using KutuphaneOdunc.Services;
 
 namespace KutuphaneOdunc.Tests.Fakes;
 
@@ -32,7 +31,4 @@ public static class TestData
     }
 
     public static ApplicationUser Uye(string adSoyad, string eposta) => new() { FullName = adSoyad, Email = eposta };
-
-    // localStorage'a yazılacak biçim (LibraryState kayıtları böyle saklıyor).
-    public static List<StoredLoan> Saklanan(IEnumerable<Loan> kayitlar) => kayitlar.Select(StoredLoan.From).ToList();
 }
