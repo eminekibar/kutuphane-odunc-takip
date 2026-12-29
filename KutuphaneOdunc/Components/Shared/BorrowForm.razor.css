@@ -70,10 +70,15 @@
     padding-left: 1.75rem;
 }
 
+    /* Yazının tamamı tıklanabiliyor; kutu ilk satırla hizalı kalıyor. */
     .form-check label {
-        display: inline;
+        padding: 0.65rem 0;
         font-weight: 400;
     }
+
+.form-check ::deep .form-check-input {
+    margin-top: 0.8rem;
+}
 
 .profile-note a {
     color: var(--renk-ana);

@@ -162,4 +162,32 @@ public class ErisilebilirlikTestleri : E2ETest
         await Expect(Page.Locator("main .alert-danger, main [role=alert]").First).ToBeVisibleAsync();
         await TaraAsync();
     }
+
+    // #89: hesap sayfaları
+
+    [Fact]
+    public async Task Kayit_sayfasi_hatali_formla_WCAG_ihlali_icermemeli()
+    {
+        await Page.Context.ClearCookiesAsync();
+        await Page.GotoAsync("/Account/Register");
+        await TaraAsync();
+
+        await Page.Locator("main form button[type=submit]").ClickAsync();
+        await Expect(Page.Locator("main form .text-danger").First).ToBeVisibleAsync();
+        await TaraAsync();
+    }
+
+    [Theory]
+    [InlineData("/Account/Manage", "#manage-fullname")]
+    [InlineData("/Account/Manage/ChangePassword", "#old-password")]
+    public async Task Hesabim_sayfalari_hatali_formla_WCAG_ihlali_icermemeli(string adres, string zorunluAlan)
+    {
+        await Page.GotoAsync(adres);
+        await TaraAsync();
+
+        await Page.Locator(zorunluAlan).FillAsync("");
+        await Page.Locator("main form button[type=submit]").ClickAsync();
+        await Expect(Page.Locator("main form .text-danger").First).ToBeVisibleAsync();
+        await TaraAsync();
+    }
 }

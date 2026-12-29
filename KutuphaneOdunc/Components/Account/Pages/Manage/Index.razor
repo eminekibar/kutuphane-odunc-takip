@@ -13,23 +13,22 @@
 <h2>Profil</h2>
 <StatusMessage />
 
-<div class="row">
-    <div class="col-md-8">
-        <EditForm Model="Input" FormName="profile" OnValidSubmit="OnValidSubmitAsync" method="post">
-            <DataAnnotationsValidator />
-            <ValidationSummary class="text-danger" role="alert" />
-            <div class="form-floating mb-3">
-                <input id="manage-email" type="email" value="@email" class="form-control" placeholder="E-posta" disabled />
-                <label for="manage-email" class="form-label">E-posta</label>
-            </div>
-            <div class="form-floating mb-3">
-                <InputText id="manage-fullname" @bind-Value="Input.FullName" class="form-control" autocomplete="name" aria-required="true" placeholder="Ad soyad" />
-                <label for="manage-fullname" class="form-label">Ad soyad</label>
-                <ValidationMessage For="() => Input.FullName" class="text-danger" />
-            </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Kaydet</button>
-        </EditForm>
-    </div>
+<div class="account-card">
+    <EditForm Model="Input" FormName="profile" OnValidSubmit="OnValidSubmitAsync" method="post">
+        <DataAnnotationsValidator />
+        @* role="alert" listenin kendisinde olursa ekran okuyucu maddeleri liste olarak okuyamıyor. *@
+        <div role="alert"><ValidationSummary class="text-danger" /></div>
+        <div class="form-floating mb-3">
+            <input id="manage-email" type="email" value="@email" class="form-control" placeholder="E-posta" disabled />
+            <label for="manage-email" class="form-label">E-posta</label>
+        </div>
+        <div class="form-floating mb-3">
+            <InputText id="manage-fullname" @bind-Value="Input.FullName" class="form-control" autocomplete="name" aria-required="true" placeholder="Ad soyad" />
+            <label for="manage-fullname" class="form-label">Ad soyad</label>
+            <ValidationMessage For="() => Input.FullName" class="text-danger" />
+        </div>
+        <button type="submit" class="w-100 btn btn-lg btn-primary">Kaydet</button>
+    </EditForm>
 </div>
 
 @code {

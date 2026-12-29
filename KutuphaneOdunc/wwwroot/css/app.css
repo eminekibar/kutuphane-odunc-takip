@@ -37,6 +37,34 @@ a, .btn-link {
         border-color: var(--renk-ana-koyu);
     }
 
+/* Bootstrap'in mavisi yerine uygulamanın ana rengi; gri sayfa zemininde kontrastı da yeterli. */
+.btn-outline-primary {
+    color: var(--renk-ana);
+    border-color: var(--renk-ana);
+}
+
+    .btn-outline-primary:hover {
+        color: #FFFFFF;
+        background-color: var(--renk-ana);
+        border-color: var(--renk-ana);
+    }
+
+/* Parmakla rahat basılsın diye butonlar ve form alanları en az 44 piksel (2.75rem) yüksek. */
+.btn, .form-control, .form-select {
+    min-height: 2.75rem;
+}
+
+.btn {
+    min-width: 2.75rem;
+}
+
+/* .btn sınıflı linklerde yazı, yükseklik artınca yukarıda kalmasın. */
+a.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
 }
@@ -56,6 +84,37 @@ a, .btn-link {
 .validation-message {
     color: var(--renk-tehlike);
 }
+
+/* Bootstrap'in kırmızısı (#dc3545) gri sayfa zemininde 4,2:1 kalıyordu; WCAG AA en az 4,5:1 istiyor. */
+.text-danger {
+    color: var(--renk-tehlike) !important;
+}
+
+/* Giriş, kayıt ve hesap formları: diğer formlarla (ödünç alma, katalog) aynı beyaz kutu. */
+.account-card {
+    max-width: 520px;
+    padding: 1.25rem;
+    background-color: #FFFFFF;
+    border: 1px solid var(--renk-kenar);
+    border-radius: 8px;
+}
+
+    .account-card > form > :last-child {
+        margin-bottom: 0;
+    }
+
+    .account-card .remember {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.75rem;
+        margin: 0;
+    }
+
+        .account-card .remember .form-check-input {
+            margin: 0;
+        }
+
 
 #blazor-error-ui {
     background: lightyellow;

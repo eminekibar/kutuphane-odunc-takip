@@ -126,7 +126,7 @@ public class ResponsiveTestleri : E2ETest
 
         await Page.Locator(".edit-button").First.ClickAsync();
         await Expect(Page.Locator(".book-edit-form")).ToBeVisibleAsync();
-        await KontrolEtAsync("katalog-yonetimi", genislik);
+        await KontrolEtAsync("katalog-yonetimi", genislik, tamSayfa: false);
     }
 
     [Theory]
@@ -195,5 +195,84 @@ public class ResponsiveTestleri : E2ETest
 
         await Expect(Page.Locator("#login-email")).ToBeVisibleAsync();
         await KontrolEtAsync("giris", genislik, tamSayfa: false);
+    }
+
+    // #89: hesap sayfaları ve dokunma alanları
+
+    [Theory]
+    [InlineData(375)]
+    [InlineData(768)]
+    [InlineData(1280)]
+    public async Task Kayit_sayfasi_hata_mesajlariyla_tasmamali(int genislik)
+    {
+        await Page.Context.ClearCookiesAsync();
+        await GenislikAyarlaAsync(genislik);
+        await Page.GotoAsync("/Account/Register");
+        await Page.Locator("main form button[type=submit]").ClickAsync();
+
+        await Expect(Page.Locator("main form .text-danger").First).ToBeVisibleAsync();
+        await KontrolEtAsync("kayit", genislik);
+    }
+
+    [Theory]
+    [InlineData(375)]
+    [InlineData(768)]
+    [InlineData(1280)]
+    public async Task Hesabim_sayfasi_tasmamali(int genislik)
+    {
+        await GenislikAyarlaAsync(genislik);
+        await Page.GotoAsync("/Account/Manage");
+
+        await Expect(Page.Locator("#manage-fullname")).ToBeVisibleAsync();
+        await KontrolEtAsync("hesabim", genislik);
+    }
+
+    // Telefonda parmakla basılan her şey en az 44×44 piksel olmalı. Yazı içindeki linkler bu kuralın dışında.
+    private async Task DokunmaAlanlariYeterliAsync(string ekran)
+    {
+        var kucukler = await Page.EvaluateAsync<string[]>("""
+            () => [...document.querySelectorAll('button, .btn, nav a, .navbar-toggler, .form-control, .form-select')]
+                .map(e => ({ e, r: e.getBoundingClientRect() }))
+                .filter(({ r }) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
+                .map(({ e, r }) => `${e.className || e.id} (${Math.round(r.width)}×${Math.round(r.height)})`)
+            """);
+
+        Assert.True(kucukler.Length == 0, $"{ekran} ekranında 44 pikselden küçük: {string.Join(", ", kucukler)}");
+    }
+
+    [Fact]
+    public async Task Telefonda_uyenin_butonlari_en_az_44_piksel_olmali()
+    {
+        await GenislikAyarlaAsync(375);
+
+        await GitAsync("/my-loans");
+        await MenuyuAcAsync(375);
+        await DokunmaAlanlariYeterliAsync("ödünç kayıtları ve menü");
+
+        await FormuAcAsync("B010");
+        await Expect(Page.Locator("#borrow-accept")).ToBeVisibleAsync();
+        await DokunmaAlanlariYeterliAsync("ödünç alma formu");
+
+        await Page.GotoAsync("/Account/Manage");
+        await Expect(Page.Locator("#manage-fullname")).ToBeVisibleAsync();
+        await DokunmaAlanlariYeterliAsync("hesabım");
+    }
+
+    [Fact]
+    public async Task Telefonda_gorevlinin_butonlari_en_az_44_piksel_olmali()
+    {
+        await GirisYapAsync(Page, GorevliEposta);
+        await GenislikAyarlaAsync(375);
+
+        await GitAsync("/staff/loans");
+        await Page.Locator(".view-all").ClickAsync();
+        await Page.Locator(".return-button").First.ClickAsync();
+        await Expect(Page.Locator(".confirm")).ToBeVisibleAsync();
+        await DokunmaAlanlariYeterliAsync("ödünç yönetimi");
+
+        await GitAsync("/staff/books");
+        await Page.Locator(".edit-button").First.ClickAsync();
+        await Expect(Page.Locator(".book-edit-form")).ToBeVisibleAsync();
+        await DokunmaAlanlariYeterliAsync("katalog yönetimi");
     }
 }
