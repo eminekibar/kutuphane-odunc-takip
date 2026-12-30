@@ -15,6 +15,7 @@ public class LoanDetailPageTests : BunitContext
 
     private readonly FakeLoanService _servis = new();
     private readonly FakeCurrentUser _user = new();
+    private readonly LoanNotifier _haberci = new();
 
     public LoanDetailPageTests()
     {
@@ -28,6 +29,7 @@ public class LoanDetailPageTests : BunitContext
             new BookView("B001", KitapAdi, "Yazar", 1, "Bilim", "Yayınevi", 2022, "images/B001.svg", 5, 4)));
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Bugun));
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton(_haberci);
     }
 
     private IRenderedComponent<LoanDetail> SayfayiAc() => Render<LoanDetail>(p => p.Add(x => x.Code, Kod));

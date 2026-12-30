@@ -50,10 +50,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICatalogAdminService, CatalogAdminService>();
 builder.Services.AddScoped<ILoanService, LoanService>();
-builder.Services.AddScoped<IBookService>(sp => new BookService(sp.GetRequiredService<IWebHostEnvironment>().ContentRootFileProvider));
-builder.Services.AddScoped<ILocalStorageService, LocalStorageService>();
-builder.Services.AddScoped<LibraryState>();
-builder.Services.AddScoped<ProfileService>();
+builder.Services.AddScoped<LoanNotifier>();
 builder.Services.AddScoped<ToastService>();
 
 var app = builder.Build();
@@ -86,6 +83,9 @@ app.UseAntiforgery();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+// Vizedeki profil sayfasının yerini hesap sayfası aldı; eski adres oraya yönlendirilir.
+app.MapGet("/profile", () => Results.Redirect("/Account/Manage"));
 
 // Identity'nin /Account sayfalarının ihtiyaç duyduğu ek adresler (çıkış, harici giriş vb.).
 app.MapAdditionalIdentityEndpoints();

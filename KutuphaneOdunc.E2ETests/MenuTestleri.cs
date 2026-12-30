@@ -8,9 +8,12 @@ public class MenuTestleri : E2ETest
 {
     public MenuTestleri(AppFixture app) : base(app) { }
 
+    // Yeni üyenin kaydı yok; rozet sıfırdan başlıyor.
+    protected override string? Hesap => YeniUye;
+
     private ILocator Rozet => Page.Locator("nav a[href='my-loans'] .loan-badge");
 
-    [Fact(Skip = "Rozet hâlâ localStorage'dan okuyor; #87'de ILoanService ve LoanNotifier'a bağlanınca yeniden yazılacak.")]
+    [Fact]
     public async Task Rozet_odunc_alinca_guncellenmeli()
     {
         await GitAsync("/books");
@@ -26,7 +29,7 @@ public class MenuTestleri : E2ETest
 
     // #69: rozet gelince "Ödünç Kayıtlarım" iki satıra bölünüyordu (masaüstünde menü 240 piksel).
     // Rozet artık ikonun köşesinde; yazının yerini kaplamıyor. CI'daki Linux yazı tipiyle de kontrol ediliyor.
-    [Fact(Skip = "Rozet hâlâ localStorage'dan okuyor; #87'de ILoanService ve LoanNotifier'a bağlanınca yeniden yazılacak.")]
+    [Fact]
     public async Task Rozetli_menu_linki_tek_satirda_kalmali_ve_rozet_yaziya_binmemeli()
     {
         await OduncAlAsync("B001");

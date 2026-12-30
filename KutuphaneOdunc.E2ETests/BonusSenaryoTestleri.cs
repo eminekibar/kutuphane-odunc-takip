@@ -3,18 +3,17 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KutuphaneOdunc.E2ETests;
 
-// #50: bonus özelliklerin (#39–#49) birlikte çalıştığını gösteren uçtan uca senaryo.
+// #50, #87: ödevin ötesinde eklediğimiz özelliklerin birlikte çalıştığını gösteren uçtan uca senaryo.
 // Adımlar tek test; bir adım başarısız olursa hata mesajı hangi adım olduğunu söyler.
-// Ödünç kayıtları veritabanına geçtiği için (#84) kayıt sayfasının adımları OduncKayitlariTestleri'ne taşındı;
-// senaryo #87'de yeni akışa göre yeniden yazılacak.
 public class BonusSenaryoTestleri : E2ETest
 {
     public BonusSenaryoTestleri(AppFixture app) : base(app) { }
 
-    private const string Kitap1Id = "B001";
+    private const string KitapId = "B001";
+    private const string Kitap = "Yazılım Tasarımına Giriş";
 
-    private ILocator ProfilAlani => Page.Locator(".profile-badge");
     private ILocator Rozet => Page.Locator("nav a[href='my-loans'] .loan-badge");
+    private ILocator Ozet(string tur) => Page.Locator($".loan-summary .summary-box.{tur} .count");
 
     // Adım başarısız olursa hangi adımda kalındığı test çıktısında görünsün.
     private static async Task Adim(string ad, Func<Task> adim)
@@ -29,77 +28,69 @@ public class BonusSenaryoTestleri : E2ETest
         }
     }
 
-    [Fact(Skip = "Senaryo profil ve rozet için localStorage kullanıyor; #87'de yeni akışa göre yeniden yazılacak.")]
+    [Fact]
     public async Task Bonus_ozellikler_uctan_uca_birlikte_calismali()
     {
-        await Adim("1. Profil oluştur → avatar ve ad menüde görünüyor", async () =>
+        await Adim("1. uye1 menüde → baş harfler ve gecikme yüzünden kırmızı rozet", async () =>
         {
-            await GitAsync("/profile");
-            await Expect(ProfilAlani.Locator(".name")).ToHaveTextAsync("Profil oluştur");
+            await GitAsync("/books");
 
-            await Page.Locator("#profile-fullname").FillAsync(Ad);
-            await Page.Locator("#profile-email").FillAsync(Eposta);
-            await Page.Locator(".save-button").ClickAsync();
-
-            await Expect(Page.Locator(".feedback")).ToHaveTextAsync("Profiliniz kaydedildi.");
-            await Expect(ProfilAlani.Locator(".avatar")).ToHaveTextAsync("AY");
-            await Expect(ProfilAlani.Locator(".name")).ToHaveTextAsync(Ad);
-            // Okunan ad aria-label'dan değil linkin içeriğinden geliyor (#67); tarayıcının hesapladığı ad kontrol ediliyor.
-            await Expect(ProfilAlani.Locator("a")).ToHaveAccessibleNameAsync($"Profilim: {Ad}");
+            await Expect(Page.Locator(".nav-user .avatar")).ToHaveTextAsync("DY");
+            await Expect(Rozet).ToHaveTextAsync("2");
+            await Expect(Rozet).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("overdue"));
         });
 
-        await Adim("2. Kitap ödünç al → form profilden dolu, başarı bildirimi, rozet 1", async () =>
+        await Adim("2. Kitap ödünç al → form hesaptan dolu, bildirim, sayfa yenilenmeden rozet 3", async () =>
         {
-            await FormuAcAsync(Kitap1Id);
-            await Expect(Page.Locator(".profile-hint")).ToHaveCountAsync(0);
-            await Expect(Page.Locator("#borrow-fullname")).ToHaveValueAsync(Ad);
-            await Expect(Page.Locator("#borrow-email")).ToHaveValueAsync(Eposta);
-
+            await FormuAcAsync(KitapId);
+            await Expect(Page.Locator("#borrow-fullname")).ToHaveValueAsync("Deniz Yılmaz");
+            await FormuOnaylaAsync();
             await FormuGonderAsync();
 
-            await Expect(Page.Locator(".result .code")).ToBeVisibleAsync();
             await Expect(Page.Locator(".toast-item.success .toast-text")).ToContainTextAsync("Kitap ödünç alındı.");
-            await Expect(Rozet).ToHaveTextAsync("1");
+            await Expect(Rozet).ToHaveTextAsync("3");
         });
 
-        await Adim("3. Profili sil → menü 'Profil oluştur'a dönüyor, form boş geliyor", async () =>
+        await Adim("3. Benzer kitaplar → aynı kategoriden başka bir kitap açılıyor", async () =>
         {
-            await GitAsync("/profile");
-            await Page.Locator(".delete-button").ClickAsync();
-            await Page.Locator(".confirm-yes").ClickAsync();
+            var benzer = Page.Locator(".similar-books .book-card").First;
+            var baslik = (await benzer.Locator(".title").TextContentAsync())!;
+            await benzer.ClickAsync();
 
-            await Expect(Page.Locator(".feedback")).ToHaveTextAsync("Profiliniz silindi.");
-            await Expect(ProfilAlani.Locator(".name")).ToHaveTextAsync("Profil oluştur");
-            await Expect(ProfilAlani.Locator("a")).ToHaveAccessibleNameAsync("Profil oluştur");
-
-            await FormuAcAsync("B004");
-            await Expect(Page.Locator(".profile-hint")).ToBeVisibleAsync();
-            await Expect(Page.Locator("#borrow-fullname")).ToHaveValueAsync("");
-            await Expect(Page.Locator("#borrow-email")).ToHaveValueAsync("");
+            await Expect(Page.Locator("h1")).ToHaveTextAsync(baslik);
         });
 
-        await Adim("4. F5 → rozet duruyor, silinen profil geri gelmiyor (K11)", async () =>
+        await Adim("4. Ödünç kayıtlarım → özet ve takvim dosyası", async () =>
         {
-            await YenileAsync();
+            await GitAsync("/my-loans");
+            await Expect(Ozet("active")).ToHaveTextAsync("2");
+            await Expect(Ozet("overdue")).ToHaveTextAsync("1");
 
-            await Expect(Rozet).ToHaveTextAsync("1");
-            await Expect(ProfilAlani.Locator(".name")).ToHaveTextAsync("Profil oluştur");
+            var indirme = await Page.RunAndWaitForDownloadAsync(() =>
+                KayitKarti(Kitap).Locator(".calendar-button").ClickAsync());
+            var icerik = await File.ReadAllTextAsync((await indirme.PathAsync())!);
+            Assert.Contains($"DTSTART;VALUE=DATE:{Bugun.AddDays(14):yyyyMMdd}", icerik);
+            Assert.Contains(Kitap, icerik);
+        });
+
+        await Adim("5. Sıralama → ada göre Z → A", async () =>
+        {
+            await GitAsync("/books");
+            var ilkKitap = Page.Locator(".book-card .title").First;
+            var once = await ilkKitap.TextContentAsync();
+
+            await Page.Locator("#book-sort").SelectOptionAsync("title-desc");
+
+            await Expect(ilkKitap).Not.ToHaveTextAsync(once!);
         });
     }
 
     [Fact]
-    public async Task Kaydedilen_profil_yenilemeden_sonra_menude_durmali()
+    public async Task Eski_profil_adresi_hesap_sayfasina_yonlenmeli()
     {
-        // Senaryonun son adımı silinmiş profili kontrol ediyor; kayıtlı profilin kalıcılığı burada.
-        await GitAsync("/profile");
-        await Page.Locator("#profile-fullname").FillAsync(Ad);
-        await Page.Locator("#profile-email").FillAsync(Eposta);
-        await Page.Locator(".save-button").ClickAsync();
-        await Expect(Page.Locator(".feedback")).ToBeVisibleAsync();
+        await Page.GotoAsync("/profile");
 
-        await YenileAsync();
-
-        await Expect(ProfilAlani.Locator(".name")).ToHaveTextAsync(Ad);
-        await Expect(Page.Locator("#profile-fullname")).ToHaveValueAsync(Ad);
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Account/Manage$"));
+        await Expect(Page.Locator("#manage-fullname")).ToHaveValueAsync("Deniz Yılmaz");
     }
 }

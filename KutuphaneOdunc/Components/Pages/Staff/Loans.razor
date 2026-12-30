@@ -3,11 +3,17 @@
 @inject ILoanService LoanService
 @inject TimeProvider Time
 @inject ToastService Toasts
+@inject LoanNotifier Notifier
 
 <PageTitle>Ödünç Yönetimi - Kütüphane Ödünç Takip</PageTitle>
 
 <h1>Ödünç Yönetimi</h1>
 <p class="lead-text">Teslim aldığınız kitabın iadesini buradan onaylayın. Gecikmiş kayıtlar ilk sekmede.</p>
+
+@if (allLoans is not null)
+{
+    <LoanSummary Loans="allLoans" Today="Today" />
+}
 
 @* İki görünüm arasında geçiş. Sekme yerine basılı/basılı değil düğmeler: ikisi de sayfa içinde listeyi değiştiriyor. *@
 <div class="views" role="group" aria-label="Görünüm">
@@ -85,6 +91,9 @@ else
     private View view = View.Overdue;
     private IReadOnlyList<LoanView>? loans;
     private int overdueCount;
+
+    // Süzgeçten bağımsız bütün kayıtlar; üstteki özet için.
+    private IReadOnlyList<LoanView>? allLoans;
     private string? errorMessage;
     private OperationResult? feedback;
 
@@ -113,6 +122,7 @@ else
         {
             var overdue = await LoanService.GetOverdueLoansAsync();
             overdueCount = overdue.Count;
+            allLoans = await LoanService.GetAllLoansAsync();
             loans = view == View.Overdue
                 ? overdue
                 : await LoanService.GetAllLoansAsync(stateFilter, searchText);
@@ -130,6 +140,7 @@ else
     {
         feedback = await LoanService.ReturnAsync(code);
         Toasts.Show(feedback);
+        Notifier.Notify();
         await LoadAsync();
         focusFeedback = true;
     }

@@ -3,6 +3,7 @@
 @inject ILoanService LoanService
 @inject TimeProvider Time
 @inject ToastService Toasts
+@inject LoanNotifier Notifier
 
 <PageTitle>Ödünç Kayıtlarım - Kütüphane Ödünç Takip</PageTitle>
 
@@ -111,6 +112,7 @@ else
     {
         feedback = await LoanService.ExtendAsync(code);
         Toasts.Show(feedback);
+        Notifier.Notify();
         // Reddedilse de liste yenilenir: kayıt bu arada başka bir yerde değişmiş olabilir.
         loans = await LoanService.GetMyLoansAsync();
         focusFeedback = true;

@@ -1,0 +1,19 @@
+@* Menü linkinin ikonundaki sayı: üyede iade edilmemiş, görevlide gecikmiş kayıtlar. Sayı 0 ise çizilmez.
+   Ekran okuyucu rozeti değil, yanındaki görünmeyen metni okur. *@
+@if (Count > 0)
+{
+    <span class="loan-badge @(Overdue ? "overdue" : "")" aria-hidden="true">@Count</span>
+    <span class="visually-hidden">(@Description)</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = "";
+
+    // Gecikmiş kayıt varsa rozet kırmızı.
+    [Parameter]
+    public bool Overdue { get; set; }
+}

@@ -3,7 +3,7 @@ using static Microsoft.Playwright.Assertions;
 namespace KutuphaneOdunc.E2ETests;
 
 // Identity'nin giriş ve kayıt sayfaları sunucuda statik render ediliyor (etkileşimli değil).
-// Menüdeki bileşenler bu modda tarayıcıya (localStorage) erişmeye çalışırsa sayfa 500 hatası veriyordu.
+// Menüdeki bileşenler bu modda tarayıcıya (JavaScript) erişmeye çalışırsa sayfa 500 hatası veriyordu.
 public class HesapSayfalariTestleri : E2ETest
 {
     public HesapSayfalariTestleri(AppFixture app) : base(app) { }

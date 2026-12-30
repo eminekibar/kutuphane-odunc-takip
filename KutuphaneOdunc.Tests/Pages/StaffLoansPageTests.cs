@@ -15,12 +15,14 @@ public class StaffLoansPageTests : BunitContext
 
     private readonly FakeLoanService _servis = new() { Bugun = Bugun };
     private readonly ToastService _toasts = new();
+    private readonly LoanNotifier _haberci = new();
 
     public StaffLoansPageTests()
     {
         Services.AddSingleton<ILoanService>(_servis);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Bugun));
         Services.AddSingleton(_toasts);
+        Services.AddSingleton(_haberci);
 
         Kayit("LIB-2026-101", "Veri Yapıları ve Algoritmalar", "Deniz Yılmaz", teslimeKalanGun: -6);
         Kayit("LIB-2026-102", "Rüzgârın Getirdiği Mektuplar", "Deniz Yılmaz", teslimeKalanGun: 9);
@@ -183,5 +185,31 @@ public class StaffLoansPageTests : BunitContext
             var reference = (Microsoft.AspNetCore.Components.ElementReference)focus[1].Arguments[0]!;
             Assert.Equal(reference.Id, cut.Find(".feedback").GetAttribute("blazor:elementreference"));
         });
+    }
+
+    // #87: özet ve menü rozeti
+
+    [Fact]
+    public void Ozet_suzgecten_bagimsiz_butun_kayitlari_saymali()
+    {
+        var cut = Render<StaffLoans>();
+        cut.Find(".view-all").Click();
+        cut.Find("#loan-state").Change("Returned");
+
+        Assert.Equal(["1", "2", "1"], cut.FindAll(".loan-summary .count").Select(c => c.TextContent));
+    }
+
+    [Fact]
+    public void Iade_sonrasi_ozet_yenilenmeli_ve_menuye_haber_verilmeli()
+    {
+        var haber = 0;
+        _haberci.Changed += () => haber++;
+        var cut = Render<StaffLoans>();
+
+        IadeEt(cut, "LIB-2026-101");
+
+        cut.WaitForAssertion(() =>
+            Assert.Equal(["1", "1", "2"], cut.FindAll(".loan-summary .count").Select(c => c.TextContent)));
+        Assert.Equal(1, haber);
     }
 }

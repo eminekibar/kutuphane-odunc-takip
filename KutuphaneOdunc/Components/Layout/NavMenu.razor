@@ -1,9 +1,9 @@
 ﻿@implements IDisposable
-@inject LibraryState Library
 @inject TimeProvider Time
 @inject NavigationManager Navigation
 @inject ILoanService LoanService
 @inject ICurrentUser SignedInUser
+@inject LoanNotifier Notifier
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -28,12 +28,7 @@
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="my-loans">
                     <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Ödünç Kayıtlarım
-                    @if (OpenCount > 0)
-                    {
-                        @* Sayı ekran okuyucuya rozetten değil, yanındaki görünmeyen metinden okunur. *@
-                        <span class="loan-badge @(OverdueCount > 0 ? "overdue" : "")" aria-hidden="true">@OpenCount</span>
-                        <span class="visually-hidden">@BadgeText</span>
-                    }
+                    <LoanBadge Count="openCount" Overdue="overdueCount > 0" Description="@MemberBadgeText" />
                 </NavLink>
             </div>
         </AuthorizeView>
@@ -42,11 +37,7 @@
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="staff/loans">
                     <span class="bi bi-clipboard-nav-menu" aria-hidden="true"></span> Ödünç Yönetimi
-                    @if (staffOverdueCount > 0)
-                    {
-                        <span class="loan-badge overdue" aria-hidden="true">@staffOverdueCount</span>
-                        <span class="visually-hidden">(@staffOverdueCount gecikmiş kayıt)</span>
-                    }
+                    <LoanBadge Count="overdueCount" Overdue="true" Description="@($"{overdueCount} gecikmiş kayıt")" />
                 </NavLink>
             </div>
             <div class="nav-item px-3">
@@ -59,10 +50,7 @@
         <AuthorizeView>
             <Authorized>
                 <div class="nav-account">
-                    <p class="nav-user">
-                        <span class="visually-hidden">Giriş yapan: </span>
-                        <span class="user-name">@context.User.FindFirst(CurrentUser.FullNameClaim)?.Value</span>
-                    </p>
+                    <ProfileBadge FullName="@(context.User.FindFirst(CurrentUser.FullNameClaim)?.Value ?? "")" />
                     <div class="nav-item px-3">
                         <NavLink class="nav-link" href="Account/Manage">
                             <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Hesabım
@@ -95,41 +83,40 @@
                 </div>
             </NotAuthorized>
         </AuthorizeView>
-
-        @* Vizedeki tarayıcı profili (localStorage). #87'de oturumdaki kullanıcının ad soyadına bağlanacak. *@
-        <ProfileBadge />
     </nav>
 </div>
 
 @code {
-    // Rozet: iade edilmemiş kayıt sayısı (aktif + gecikmiş). Menü her sayfada olduğu için
-    // ödünç alma, uzatma ve iade hangi sayfada yapılırsa yapılsın LibraryState.OnChange ile güncellenir.
-    private DateTime Today => Time.GetLocalNow().Date;
+    // Rozetler: üyede iade edilmemiş kayıtlar (gecikme varsa kırmızı), görevlide gecikmiş kayıtlar.
+    // Sayılar menü açılınca, sayfa değişince ve LoanNotifier haber verince veritabanından okunur.
+    private int openCount;
+    private int overdueCount;
 
-    private int OpenCount => Library.Loans.Count(l => l.ReturnedAt is null);
+    private string MemberBadgeText => overdueCount > 0
+        ? $"{openCount} iade edilmemiş kayıt, {overdueCount} gecikmiş"
+        : $"{openCount} iade edilmemiş kayıt";
 
-    private int OverdueCount => Library.Loans.Count(l => LoanRules.GetState(l.Dates, Today) == LoanState.Overdue);
-
-    private string BadgeText => OverdueCount > 0
-        ? $"({OpenCount} iade edilmemiş kayıt, {OverdueCount} gecikmiş)"
-        : $"({OpenCount} iade edilmemiş kayıt)";
-
-    // Görevli rozeti: gecikmiş kayıt sayısı (#85). Menü açılınca ve her sayfa değişiminde veritabanından okunur.
-    // İade aynı sayfada yapılınca sayı bir sonraki sayfa değişiminde güncellenir; anında güncelleme #87'deki LoanNotifier'la.
-    private int staffOverdueCount;
-
-    private async Task LoadStaffBadgeAsync()
+    private async Task LoadBadgesAsync()
     {
         try
         {
-            staffOverdueCount = await SignedInUser.IsInRoleAsync(Roles.Staff)
-                ? (await LoanService.GetOverdueLoansAsync()).Count
-                : 0;
+            if (await SignedInUser.IsInRoleAsync(Roles.Staff))
+            {
+                overdueCount = (await LoanService.GetOverdueLoansAsync()).Count;
+            }
+            else if (await SignedInUser.IsInRoleAsync(Roles.Member))
+            {
+                var loans = await LoanService.GetMyLoansAsync();
+                var today = Time.GetLocalNow().Date;
+                openCount = loans.Count(l => l.ReturnedAt is null);
+                overdueCount = loans.Count(l => LoanRules.GetState(l.Dates, today) == LoanState.Overdue);
+            }
         }
         catch (Exception)
         {
             // Sayı okunamazsa menü rozetsiz kalır; sayfa kendi hata mesajını gösterir.
-            staffOverdueCount = 0;
+            openCount = 0;
+            overdueCount = 0;
         }
     }
 
@@ -145,45 +132,29 @@
         }
     }
 
-    // Sadece sunucuda statik render edilen sayfalarda (/Account/*) dolu gelir; etkileşimli sayfalarda null'dır.
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
     protected override async Task OnInitializedAsync()
     {
-        Library.OnChange += HandleStateChanged;
+        Notifier.Changed += HandleLoansChanged;
         Navigation.LocationChanged += HandleLocationChanged;
 
-        await LoadStaffBadgeAsync();
-
-        // Statik render'da tarayıcıyla bağlantı olmadığı için kayıtlar (localStorage) okunamaz; menü rozetsiz kalır.
-        if (HttpContext is not null)
-            return;
-
-        try
-        {
-            // Yükleme bir kez yapılır; sayfa da aynı çağrıyı yapsa dosya ikinci kez okunmaz.
-            await Library.InitializeAsync();
-        }
-        catch (Exception)
-        {
-            // Yükleme hatasını sayfa kendi mesajıyla gösteriyor; menü rozetsiz kalır.
-        }
+        await LoadBadgesAsync();
     }
 
-    // OnChange başka bir bileşenden tetikleniyor; InvokeAsync çizimi Blazor'un kendi akışına alır.
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    // Olaylar başka bir bileşenden tetikleniyor; InvokeAsync çizimi Blazor'un kendi akışına alır.
+    private void HandleLoansChanged() => InvokeAsync(RefreshAsync);
 
-    // Sayfa değişince giriş linkindeki dönüş adresi ve görevli rozeti güncellensin.
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(async () =>
+    // Sayfa değişince giriş linkindeki dönüş adresi de güncellenir.
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(RefreshAsync);
+
+    private async Task RefreshAsync()
     {
-        await LoadStaffBadgeAsync();
+        await LoadBadgesAsync();
         StateHasChanged();
-    });
+    }
 
     public void Dispose()
     {
-        Library.OnChange -= HandleStateChanged;
+        Notifier.Changed -= HandleLoansChanged;
         Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

@@ -14,7 +14,7 @@ public class ResponsiveTestleri : E2ETest
 
     private static readonly string? EkranKlasoru = Environment.GetEnvironmentVariable("E2E_EKRAN_KLASORU");
 
-    // Her genişlik ayrı bir test olarak çalışıyor; her testin kendi tarayıcı bağlamı ve boş localStorage'ı var (E2ETest).
+    // Her genişlik ayrı bir test olarak çalışıyor; her testin kendi tarayıcı bağlamı var (E2ETest).
     private async Task GenislikAyarlaAsync(int genislik) =>
         await Page.SetViewportSizeAsync(genislik, 900);
 
@@ -49,31 +49,14 @@ public class ResponsiveTestleri : E2ETest
         await EkranGoruntusuAsync(ekran, genislik, tamSayfa);
     }
 
-    // Profil ve üç farklı durumda kayıt: biri aktif (bu profilin), biri gecikmiş (başkasının), biri iade edilmiş.
-    private Task VeriHazirlaAsync() => DepolamayiDegistirAsync("""
-        const gun = n => { const d = new Date(); d.setDate(d.getDate() + n);
-            const p = x => String(x).padStart(2, '0');
-            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T00:00:00`; };
-        const yil = new Date().getFullYear();
-        localStorage.setItem('kutuphane.profile', JSON.stringify({ FullName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com' }));
-        localStorage.setItem('kutuphane.loans', JSON.stringify([
-            { Id: `LIB-${yil}-101`, BookId: 'B001', BorrowerName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com',
-              BorrowDate: gun(-12), DueDate: gun(2), ReturnedAt: null, IsExtended: false },
-            { Id: `LIB-${yil}-102`, BookId: 'B011', BorrowerName: 'Ali Kaya', Email: 'ali@ornek.com',
-              BorrowDate: gun(-20), DueDate: gun(-3), ReturnedAt: null, IsExtended: true },
-            { Id: `LIB-${yil}-103`, BookId: 'B004', BorrowerName: 'Ayşe Yılmaz', Email: 'ayse@ornek.com',
-              BorrowDate: gun(-30), DueDate: gun(-16), ReturnedAt: gun(-18), IsExtended: false }
-        ]));
-        """);
-
-    // 375'te (640px'ten dar ekranlarda) menü kapalı geliyor; menüdeki rozet ve profil alanı için önce açılmalı.
+    // 375'te (640px'ten dar ekranlarda) menü kapalı geliyor; menüdeki rozet ve ad soyad için önce açılmalı.
     private async Task MenuyuAcAsync(int genislik)
     {
         if (genislik > 640)
             return;
 
         await Page.Locator(".navbar-toggler").ClickAsync();
-        await Expect(Page.Locator(".profile-badge")).ToBeVisibleAsync();
+        await Expect(Page.Locator(".nav-user")).ToBeVisibleAsync();
     }
 
     [Theory]
@@ -154,31 +137,11 @@ public class ResponsiveTestleri : E2ETest
     {
         await GenislikAyarlaAsync(genislik);
         await GitAsync("/books");
-        await VeriHazirlaAsync();
 
         await MenuyuAcAsync(genislik);
         await Expect(Page.Locator("nav a[href='my-loans'] .loan-badge")).ToHaveTextAsync("2");
-        await Expect(Page.Locator(".profile-badge .name")).ToHaveTextAsync("Ayşe Yılmaz");
+        await Expect(Page.Locator(".nav-user .avatar")).ToHaveTextAsync("DY");
         await KontrolEtAsync("menu", genislik, tamSayfa: false);
-    }
-
-    [Theory]
-    [InlineData(375)]
-    [InlineData(768)]
-    [InlineData(1280)]
-    public async Task Profil_sayfasi_ve_silme_sorusu_tasmamali(int genislik)
-    {
-        await GenislikAyarlaAsync(genislik);
-        await GitAsync("/books");
-        await VeriHazirlaAsync();
-        await GitAsync("/profile");
-
-        await Expect(Page.Locator(".summary .avatar")).ToHaveTextAsync("AY");
-        await KontrolEtAsync("profil", genislik);
-
-        await Page.Locator(".delete-button").ClickAsync();
-        await Expect(Page.Locator(".confirm")).ToBeVisibleAsync();
-        await KontrolEtAsync("profil-silme", genislik);
     }
 
     [Theory]

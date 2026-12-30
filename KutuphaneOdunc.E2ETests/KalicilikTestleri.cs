@@ -31,14 +31,4 @@ public class KalicilikTestleri : E2ETest
 
         await Expect(yeniSekme.Locator(".borrow-button")).ToBeDisabledAsync();
     }
-
-    [Fact]
-    public async Task Bozuk_veride_uygulama_cokmemeli()
-    {
-        await GitAsync("/books");
-        await DepolamayiDegistirAsync("localStorage.setItem('kutuphane.loans', 'bozuk veri');");
-
-        await Expect(Page.Locator(".book-card")).ToHaveCountAsync(18);
-        await Expect(Page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
-    }
 }
