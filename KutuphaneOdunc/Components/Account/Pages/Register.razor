@@ -11,37 +11,36 @@
 
 <h1>Kayıt Ol</h1>
 
-<div class="row">
-    <div class="col-md-6 col-lg-5">
-        <StatusMessage Message="@Message" />
-        <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
-            <DataAnnotationsValidator />
-            <p>Yeni bir üye hesabı oluşturun. Kayıt olduktan sonra kitap ödünç alabilirsiniz.</p>
-            <ValidationSummary class="text-danger" role="alert" />
-            <div class="form-floating mb-3">
-                <InputText id="register-fullname" @bind-Value="Input.FullName" class="form-control" autocomplete="name" aria-required="true" placeholder="Ad soyad" />
-                <label for="register-fullname">Ad soyad</label>
-                <ValidationMessage For="() => Input.FullName" class="text-danger" />
-            </div>
-            <div class="form-floating mb-3">
-                <InputText id="register-email" type="email" @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="ornek@eposta.com" />
-                <label for="register-email">E-posta</label>
-                <ValidationMessage For="() => Input.Email" class="text-danger" />
-            </div>
-            <div class="form-floating mb-3">
-                <InputText id="register-password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Şifre" />
-                <label for="register-password">Şifre</label>
-                <ValidationMessage For="() => Input.Password" class="text-danger" />
-            </div>
-            <div class="form-floating mb-3">
-                <InputText id="register-confirm-password" type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Şifre (tekrar)" />
-                <label for="register-confirm-password">Şifre (tekrar)</label>
-                <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
-            </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Kayıt Ol</button>
-            <p class="mt-3">Hesabınız var mı? <a href="Account/Login">Giriş yapın</a></p>
-        </EditForm>
-    </div>
+<div class="account-card">
+    <StatusMessage Message="@Message" />
+    <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
+        <DataAnnotationsValidator />
+        <p>Yeni bir üye hesabı oluşturun. Kayıt olduktan sonra kitap ödünç alabilirsiniz.</p>
+        @* role="alert" listenin kendisinde olursa ekran okuyucu maddeleri liste olarak okuyamıyor. *@
+        <div role="alert"><ValidationSummary class="text-danger" /></div>
+        <div class="form-floating mb-3">
+            <InputText id="register-fullname" @bind-Value="Input.FullName" class="form-control" autocomplete="name" aria-required="true" placeholder="Ad soyad" />
+            <label for="register-fullname">Ad soyad</label>
+            <ValidationMessage For="() => Input.FullName" class="text-danger" />
+        </div>
+        <div class="form-floating mb-3">
+            <InputText id="register-email" type="email" @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="ornek@eposta.com" />
+            <label for="register-email">E-posta</label>
+            <ValidationMessage For="() => Input.Email" class="text-danger" />
+        </div>
+        <div class="form-floating mb-3">
+            <InputText id="register-password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Şifre" />
+            <label for="register-password">Şifre</label>
+            <ValidationMessage For="() => Input.Password" class="text-danger" />
+        </div>
+        <div class="form-floating mb-3">
+            <InputText id="register-confirm-password" type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Şifre (tekrar)" />
+            <label for="register-confirm-password">Şifre (tekrar)</label>
+            <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+        </div>
+        <button type="submit" class="w-100 btn btn-lg btn-primary">Kayıt Ol</button>
+        <p class="mt-3">Hesabınız var mı? <a href="Account/Login">Giriş yapın</a></p>
+    </EditForm>
 </div>
 
 @code {

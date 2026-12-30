@@ -1,5 +1,8 @@
 /* Bootstrap'in varsayılan mavisi yerine uygulamanın ana rengi. */
 .nav-pills ::deep .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
     color: var(--renk-ana);
 }
 

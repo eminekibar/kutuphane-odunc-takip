@@ -30,6 +30,7 @@
 
     .available-only label {
         margin-bottom: 0;
+        padding: 0.65rem 0;
         font-weight: 400;
         cursor: pointer;
     }
